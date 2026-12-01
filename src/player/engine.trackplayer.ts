@@ -7,7 +7,7 @@ import TrackPlayer, {
 } from 'react-native-track-player';
 
 import { getStreamUrl } from '../api/stream';
-import { BROADCASTER_LABEL } from '../data/channels';
+import { BROADCASTER_LABEL, frequencyLabel, streamFormat } from '../data/channels';
 import type { Engine } from './types';
 
 /** 실제 앱용 엔진: 백그라운드 재생, 잠금화면·제어센터·이어폰 버튼 지원 */
@@ -55,9 +55,9 @@ const engine: Engine = {
     await TrackPlayer.add({
       id: channel.id,
       url,
-      type: TrackType.HLS,
+      type: streamFormat(channel) === 'hls' ? TrackType.HLS : TrackType.Default,
       title: channel.name,
-      artist: `${BROADCASTER_LABEL[channel.broadcaster]} · ${channel.frequency}MHz`,
+      artist: `${BROADCASTER_LABEL[channel.broadcaster]} · ${frequencyLabel(channel)}`,
       artwork: ARTWORK,
       isLiveStream: true,
     });

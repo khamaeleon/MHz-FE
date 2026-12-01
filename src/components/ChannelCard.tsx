@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Channel } from '../data/channels';
+import { slotProgress, type ChannelLive } from '../api/client';
+import { frequencyLabel, type Channel } from '../data/channels';
 import { playChannelById } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
 import { usePlayerStore } from '../store/player';
@@ -10,8 +11,23 @@ import { usePrefs } from '../store/prefs';
 import { colors, radius } from '../theme';
 import { ChannelArt } from './ChannelArt';
 import { Equalizer } from './Equalizer';
+import { OnAirBadge } from './OnAirBadge';
 
-export function ChannelCard({ channel, recent }: { channel: Channel; recent: boolean }) {
+/**
+ * LIVE 그리드 카드 (시안 A): 위는 방송 이미지, 아래는 채널명·프로그램명.
+ * 방송 이미지에 이미 글자가 들어 있는 경우가 많아서 이미지 위에 글자를 얹지 않는다.
+ */
+export function ChannelCard({
+  channel,
+  now = null,
+  tick,
+}: {
+  channel: Channel;
+  /** 지금 방송 중인 프로그램 (MHz-BE /channels). 없으면 채널 아트만 보인다 */
+  now?: ChannelLive['now'];
+  /** 진행 바 갱신용 현재 시각 (부모가 30초마다 넘겨준다) */
+  tick: number;
+}) {
   const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
   const isFavorite = usePrefs((s) => s.favorites.includes(channel.id));
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
@@ -20,90 +36,85 @@ export function ChannelCard({ channel, recent }: { channel: Channel; recent: boo
   return (
     <Pressable
       onPress={() => playChannelById(channel.id, { fromUser: true })}
-      style={({ pressed }) => [styles.card, isCurrent && styles.active, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
-      <ChannelArt channel={channel} style={StyleSheet.absoluteFillObject} />
-      <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.shade} />
+      <View style={[styles.thumb, isCurrent && styles.thumbActive]}>
+        <ChannelArt channel={channel} style={StyleSheet.absoluteFill} compact={!!now?.thumbnail_url} />
+        {now?.thumbnail_url && (
+          // 방송 이미지가 로딩되는 동안·실패하면 아래 채널 아트가 보인다
+          <Image
+            source={now.thumbnail_url}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={200}
+            cachePolicy="memory-disk"
+            recyclingKey={channel.id}
+          />
+        )}
 
-      <Pressable hitSlop={10} onPress={() => toggleFavorite(channel.id)} style={styles.star}>
-        <Ionicons
-          name={isFavorite ? 'star' : 'star-outline'}
-          size={13}
-          color={isFavorite ? colors.primary : '#FFFFFF'}
-        />
-      </Pressable>
+        <Pressable hitSlop={10} onPress={() => toggleFavorite(channel.id)} style={styles.star}>
+          <Ionicons
+            name={isFavorite ? 'star' : 'star-outline'}
+            size={13}
+            color={isFavorite ? colors.primary : '#FFFFFF'}
+          />
+        </Pressable>
 
-      <View style={styles.info}>
-        {recent && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>최근</Text>
+        {isCurrent && <OnAirBadge active={isPlaying} style={styles.onAir} />}
+        {isCurrent && (
+          <View style={styles.playing}>
+            {isBuffering ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Equalizer active={isPlaying} size={11} />
+            )}
           </View>
         )}
-        <Text style={styles.name} numberOfLines={1}>
-          {channel.name}
-        </Text>
-        <View style={styles.row}>
-          <View style={styles.dot} />
-          <Text style={styles.sub} numberOfLines={1}>
-            {channel.frequency}MHz 라이브
-          </Text>
-        </View>
+
+        {now && (
+          <View style={styles.bar}>
+            <View style={[styles.barFill, { width: `${Math.round(slotProgress(now, tick) * 100)}%` }]} />
+          </View>
+        )}
       </View>
 
-      {isCurrent && (
-        <View style={styles.playing}>
-          {isBuffering ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Equalizer active={isPlaying} size={11} />
-          )}
-        </View>
-      )}
+      <Text style={[styles.name, isCurrent && { color: colors.primary }]} numberOfLines={1}>
+        {channel.name}
+      </Text>
+      <Text style={styles.sub} numberOfLines={1}>
+        {now?.title ?? `${frequencyLabel(channel)} 라이브`}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    flex: 1,
-    aspectRatio: 0.95,
+  card: { flex: 1 },
+  thumb: {
+    aspectRatio: 16 / 10,
     borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  active: { borderColor: colors.primary },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
+  thumbActive: { borderColor: colors.primary },
+  onAir: { position: 'absolute', left: 6, bottom: 8 },
   star: {
     position: 'absolute',
-    top: 8,
-    left: 8,
+    top: 6,
+    left: 6,
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(0,0,0,0.4)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  info: { position: 'absolute', left: 10, right: 10, bottom: 10 },
-  badge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    marginBottom: 4,
-  },
-  badgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
-  name: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.live, marginRight: 5 },
-  sub: { color: 'rgba(255,255,255,0.8)', fontSize: 11, flexShrink: 1 },
   playing: {
     position: 'absolute',
-    right: 8,
-    bottom: 8,
+    right: 6,
+    top: 6,
     width: 26,
     height: 26,
     borderRadius: 13,
@@ -111,4 +122,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(0,0,0,0.35)' },
+  barFill: { height: 3, backgroundColor: colors.primary },
+  name: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
+  sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
 });

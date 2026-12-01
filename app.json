@@ -12,7 +12,13 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.yourname.mhz",
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio",
+          "audio",
+          "audio",
+          "audio"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -20,7 +26,12 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E0E12"
-      }
+      },
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -32,7 +43,59 @@
           "resizeMode": "contain",
           "backgroundColor": "#0E0E12"
         }
+      ],
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-video",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "iosAppId": "ca-app-pub-9915958496688455~8829466720",
+          "userTrackingUsageDescription": "맞춤 광고를 보여 드리기 위해 사용돼요. 허용하지 않아도 라디오는 그대로 들을 수 있어요.",
+          "skAdNetworkItems": [
+            "cstr6suwn9.skadnetwork"
+          ],
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713"
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "맞춤 광고를 보여 드리기 위해 사용돼요. 허용하지 않아도 라디오는 그대로 들을 수 있어요."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ]
+          }
+        }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "e9e6aed4-9b68-4449-ad3e-77d9a1d8e5f4"
+      }
+    },
+    "owner": "ytkim.develop",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/e9e6aed4-9b68-4449-ad3e-77d9a1d8e5f4"
+    }
   }
 }

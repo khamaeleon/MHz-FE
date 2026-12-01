@@ -1,18 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BOTTOM_BAR_SPACE } from '../../src/components/BottomBar';
+import { useBottomBarSpace } from '../../src/components/BottomBar';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { usePrefs, type Settings } from '../../src/store/prefs';
+import { appVersion, SUPPORT_EMAIL, supportMailUrl } from '../../src/support';
 import { colors, radius } from '../../src/theme';
 
-const SUPPORT_EMAIL = 'support@example.com'; // TODO: 실제 고객센터 주소로 변경
-
-const soon = (title: string) => () => Alert.alert(title, '준비 중이에요.');
+/** 메일 앱이 없거나 열 수 없을 때는 주소를 안내한다 */
+async function openSupportMail() {
+  try {
+    await Linking.openURL(supportMailUrl());
+  } catch {
+    Alert.alert('1:1 문의', `메일 앱을 열 수 없어요. ${SUPPORT_EMAIL} 로 보내 주세요.`);
+  }
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -53,15 +58,16 @@ function LinkRow({ label, value, onPress }: { label: string; value?: string; onP
 }
 
 export default function MyScreen() {
+  const bottomSpace = useBottomBarSpace();
   const favoriteCount = usePrefs((s) => s.favorites.length);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenHeader
         title="마이페이지"
-        actions={[{ icon: 'help-circle-outline', onPress: soon('도움말') }]}
+        actions={[{ icon: 'help-circle-outline', onPress: () => router.push('/faq') }]}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: BOTTOM_BAR_SPACE }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace }}>
         <Pressable onPress={() => router.push('/favorites')} style={styles.favorites}>
           <Text style={styles.label}>
             즐겨찾기 <Text style={{ color: colors.primary }}>{favoriteCount}</Text>
@@ -75,19 +81,19 @@ export default function MyScreen() {
 
         <Section title="디스플레이">
           <LinkRow label="테마" value="다크" />
-          <ToggleRow setting="largeText" label="큰 글씨 모드" description="준비 중이에요" />
+          {/*<ToggleRow setting="largeText" label="큰 글씨 모드" description="준비 중이에요" />*/}
         </Section>
 
-        <Section title="연결">
-          <LinkRow label="차량 연결" value="연결 안 됨" onPress={soon('차량 연결')} />
-        </Section>
+        {/*<Section title="연결">*/}
+        {/*  <LinkRow label="차량 연결" value="연결 안 됨" onPress={soon('차량 연결')} />*/}
+        {/*</Section>*/}
 
         <Section title="지원">
-          <LinkRow label="공지사항" onPress={soon('공지사항')} />
-          <LinkRow label="FAQ" onPress={soon('FAQ')} />
-          <LinkRow label="1:1 문의" onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
-          <LinkRow label="약관 및 정책" onPress={soon('약관 및 정책')} />
-          <LinkRow label="앱 버전" value={Constants.expoConfig?.version ?? '-'} />
+          <LinkRow label="공지사항" onPress={() => router.push('/notices')} />
+          <LinkRow label="FAQ" onPress={() => router.push('/faq')} />
+          <LinkRow label="1:1 문의" onPress={openSupportMail} />
+          <LinkRow label="약관 및 정책" onPress={() => router.push('/policies')} />
+          <LinkRow label="앱 버전" value={appVersion} />
         </Section>
 
         <Text style={styles.footer}>고객센터 {SUPPORT_EMAIL}</Text>

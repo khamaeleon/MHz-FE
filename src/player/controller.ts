@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { Alert } from 'react-native';
 
+import { stopAudioAd } from '../ads/audioAd';
 import { CHANNELS, getChannel } from '../data/channels';
 import { usePlayerStore } from '../store/player';
 import { usePrefs } from '../store/prefs';
@@ -26,9 +27,19 @@ async function blockedByCellular(fromUser: boolean): Promise<boolean> {
   return true;
 }
 
+/**
+ * 지금 재생을 시작해도 되는지(셀룰러 데이터 설정). 보이는 라디오처럼 controller 를 거치지 않는 재생에서 쓴다.
+ * fromUser 면 막힐 때 안내를 띄운다.
+ */
+export async function cellularAllowed(fromUser = true): Promise<boolean> {
+  return !(await blockedByCellular(fromUser));
+}
+
 async function start(id: string, { fromUser = false, isRetry = false }: StartOptions) {
   const channel = getChannel(id);
   if (!channel) return;
+  // 시작 오디오 광고가 재생 중이면 멈추고 라디오로 넘어간다
+  stopAudioAd();
   if (await blockedByCellular(fromUser)) return;
 
   const seq = ++requestSeq;

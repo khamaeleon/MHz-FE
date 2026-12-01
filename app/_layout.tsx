@@ -5,6 +5,10 @@ import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { playLaunchAudioAd } from '../src/ads/audioAd';
+import { initAds } from '../src/ads/init';
+import { usePlayerStore } from '../src/store/player';
+import { startCellularGuard } from '../src/player/cellularGuard';
 import { playChannelById } from '../src/player/controller';
 import { setupPlayer } from '../src/player/engine';
 import { usePrefs, waitForPrefs } from '../src/store/prefs';
@@ -23,12 +27,22 @@ export default function RootLayout() {
       } catch (e) {
         console.warn('플레이어 초기화 실패', e);
       }
+      // '셀룰러 데이터로 재생'이 꺼져 있으면 재생 중 셀룰러 전환·설정 변경 때 재생을 멈춘다
+      startCellularGuard();
       setReady(true);
       await SplashScreen.hideAsync();
 
-      // 자동 재생: 마지막으로 들은 채널을 바로 재생
+      // 광고: 화면이 뜬 뒤에 추적 허용·동의 팝업을 띄우고 SDK 초기화 (기다리지 않는다)
+      void initAds();
+
+      // 시작 오디오 광고(1회): 노출 보고 후 mp3 재생. 끝나거나 실패하면 다음으로 넘어간다
+      await playLaunchAudioAd();
+
+      // 자동 재생: 광고가 끝난 뒤 마지막으로 들은 채널을 재생 (그사이 사용자가 직접 재생했으면 건너뜀)
       const { settings, lastChannelId } = usePrefs.getState();
-      if (settings.autoplay && lastChannelId) playChannelById(lastChannelId);
+      if (settings.autoplay && lastChannelId && !usePlayerStore.getState().currentId) {
+        playChannelById(lastChannelId);
+      }
     })();
   }, []);
 

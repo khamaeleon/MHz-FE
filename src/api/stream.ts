@@ -3,7 +3,8 @@ import type { Channel } from '../data/channels';
 /**
  * 방송사 API에서 일시적으로만 유효한 HLS(m3u8) URL을 받아온다.
  * URL은 만료되므로 캐시하지 말고 재생할 때마다 새로 호출한다.
- * 참고: https://blog.bsod.kr/137
+ * 고정 주소 채널(type: 'url')은 호출 없이 바로 돌려준다.
+ * 참고: https://blog.bsod.kr/137, https://github.com/BSofDeath/radio.bsod.kr
  */
 
 const TIMEOUT_MS = 8000;
@@ -82,6 +83,15 @@ async function resolveSbs(path: string): Promise<string> {
   return url;
 }
 
+async function resolveCpbc(): Promise<string> {
+  const res = await fetchWithTimeout('https://apis.cpbc.co.kr/play-api/1.0/onair/channel/radio');
+  const json: unknown = await res.json();
+  const url = findUrlByKey(json, 'mediaurl');
+  if (!url) throw new StreamError('CPBC 응답에서 스트림 주소를 찾지 못했어요');
+  // 응답은 http 주소지만 https 로도 같은 스트림이 나온다(iOS ATS 때문에 https 로 바꾼다).
+  return url.replace(/^http:\/\//, 'https://');
+}
+
 export async function getStreamUrl(channel: Channel): Promise<string> {
   const r = channel.resolver;
   switch (r.type) {
@@ -91,5 +101,33 @@ export async function getStreamUrl(channel: Channel): Promise<string> {
       return resolveMbc(r.channel);
     case 'sbs':
       return resolveSbs(r.path);
+    case 'cpbc':
+      return resolveCpbc();
+    case 'url':
+      return r.url;
+  }
+}
+
+async function resolveKbsVisual(code: string): Promise<string> {
+  const res = await fetchWithTimeout(
+    `https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/${code}`,
+  );
+  const json = (await res.json()) as { channel_item?: { media_type?: string; service_url?: string }[] };
+  const item = json.channel_item?.find((i) => i.media_type === 'bora');
+  if (!item?.service_url) throw new StreamError('지금은 보이는 라디오를 하지 않아요');
+  return item.service_url;
+}
+
+/** 보이는 라디오(영상) HLS 주소. 오디오와 마찬가지로 재생할 때마다 새로 받는다. */
+export async function getVisualStreamUrl(channel: Channel): Promise<string> {
+  const v = channel.visual;
+  if (!v) throw new StreamError('보이는 라디오를 지원하지 않는 채널이에요');
+  switch (v.type) {
+    case 'kbs':
+      return resolveKbsVisual(v.code);
+    case 'sbs':
+      return resolveSbs(v.path);
+    case 'url':
+      return v.url;
   }
 }

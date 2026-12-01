@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BackHeader } from '../src/components/BackHeader';
 import { ChannelArt } from '../src/components/ChannelArt';
-import { CHANNELS } from '../src/data/channels';
+import { CHANNELS, frequencyLabel } from '../src/data/channels';
 import { playChannelById } from '../src/player/controller';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
@@ -20,12 +20,7 @@ export default function FavoritesScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <Pressable hitSlop={10} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </Pressable>
-        <Text style={styles.title}>즐겨찾기</Text>
-      </View>
+      <BackHeader title="즐겨찾기" />
 
       <FlatList
         data={channels}
@@ -42,7 +37,7 @@ export default function FavoritesScreen() {
                 <Text style={[styles.name, current && { color: colors.primary }]}>{item.name}</Text>
                 <View style={styles.subRow}>
                   <View style={styles.dot} />
-                  <Text style={styles.sub}>{item.frequency}MHz 라이브</Text>
+                  <Text style={styles.sub}>{frequencyLabel(item)} 라이브</Text>
                 </View>
               </View>
               <Pressable hitSlop={10} onPress={() => toggleFavorite(item.id)}>
@@ -58,12 +53,10 @@ export default function FavoritesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 52, gap: 8 },
-  title: { color: colors.text, fontSize: 17, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
   logo: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: 'transparent' },
   logoCurrent: { borderColor: colors.primary },
-  name: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  name: { color: colors.text, fontSize: 17, fontWeight: '600' },
   subRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.live, marginRight: 5 },
   sub: { color: colors.textSecondary, fontSize: 12 },

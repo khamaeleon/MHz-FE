@@ -1,15 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { VideoView } from 'expo-video';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  getNow,
+  getSchedule,
+  getSongs,
+  isApiConfigured,
+  isOnAir,
+  kstDate,
+  kstTime,
+  useApi,
+  type NowInfo,
+  type ScheduleSlot,
+  type Song,
+} from '../src/api/client';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { Equalizer } from '../src/components/Equalizer';
-import { getChannel } from '../src/data/channels';
+import { frequencyLabel, getChannel, hasProgramData, type Channel } from '../src/data/channels';
 import { playNext, playPrev, togglePlay } from '../src/player/controller';
 import { usePlaybackStatus } from '../src/player/usePlaybackStatus';
+import { useVisualRadio } from '../src/player/useVisualRadio';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
 import { colors, radius } from '../src/theme';
@@ -21,7 +37,21 @@ export default function PlayerScreen() {
   const error = usePlayerStore((s) => s.error);
   const isFavorite = usePrefs((s) => (channel ? s.favorites.includes(channel.id) : false));
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
-  const { isPlaying, isBuffering } = usePlaybackStatus();
+  const audio = usePlaybackStatus();
+  const visual = useVisualRadio(channel);
+  const isPlaying = visual.on ? visual.isPlaying : audio.isPlaying;
+  const isBuffering = visual.on ? visual.loading : audio.isBuffering;
+  const { width: windowWidth } = useWindowDimensions();
+  const videoWidth = windowWidth - 32;
+
+  // 편성·선곡 (MHz-BE). 수집하지 않는 채널이나 서버 미설정이면 호출하지 않는다
+  const withData = !!channel && isApiConfigured && hasProgramData(channel);
+  const now = useApi<NowInfo>(withData ? `now:${channel.id}` : null, () => getNow(channel!.id), {
+    ttlMs: 30_000,
+    refreshMs: 60_000,
+  });
+  const program = now.data?.current;
+  const latestSong = now.data?.latest_song;
   const [tab, setTab] = useState<Tab>('next');
   const insets = useSafeAreaInsets();
   // 혹시 안전 영역 값이 0 으로 오더라도 앱 시작 시 측정한 값으로 보정
@@ -53,7 +83,39 @@ export default function PlayerScreen() {
         </View>
 
         <View style={styles.artWrap}>
-          <ChannelArt channel={channel} size={210} style={styles.art} />
+          {visual.on ? (
+            <View style={[styles.video, { width: videoWidth, height: (videoWidth * 9) / 16 }]}>
+              <VideoView
+                player={visual.player}
+                style={StyleSheet.absoluteFill}
+                contentFit="contain"
+                nativeControls={false}
+                allowsPictureInPicture={false}
+              />
+              {visual.loading && (
+                <View style={styles.videoLoading}>
+                  <ActivityIndicator color="#FFFFFF" />
+                  <Text style={styles.videoLoadingText}>보이는 라디오 연결 중…</Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            // 지금 방송 중인 프로그램 이미지(16:9). 편성 정보가 없는 채널·서버 오류면 채널 아트
+            program?.thumbnail_url ? (
+              <View style={[styles.programArt, { width: videoWidth, height: (videoWidth * 9) / 16 }]}>
+                <ChannelArt channel={channel} style={StyleSheet.absoluteFill} />
+                <Image
+                  source={program.thumbnail_url}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  transition={200}
+                  cachePolicy="memory-disk"
+                />
+              </View>
+            ) : (
+              <ChannelArt channel={channel} size={210} style={styles.art} />
+            )
+          )}
           <View style={styles.onAir}>
             <View style={styles.onAirDot} />
             <Text style={styles.onAirText}>ON AIR</Text>
@@ -64,13 +126,33 @@ export default function PlayerScreen() {
         </View>
 
         <View style={styles.body}>
-          <Text style={styles.title}>{channel.name}</Text>
-          <Text style={styles.freq}>{channel.frequency}MHz</Text>
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title} numberOfLines={1}>
+                {program?.title ?? channel.name}
+              </Text>
+              <Text style={styles.freq} numberOfLines={1}>
+                {program
+                  ? `${channel.name} · ${kstTime(program.starts_at)} ~ ${kstTime(program.ends_at)}`
+                  : frequencyLabel(channel)}
+              </Text>
+            </View>
+            {visual.available && (
+              <Pressable
+                onPress={visual.toggle}
+                style={[styles.visualButton, visual.on && styles.visualButtonOn]}
+                accessibilityLabel={visual.on ? '라디오로 듣기' : '보이는 라디오로 보기'}
+              >
+                <Ionicons name={visual.on ? 'radio-outline' : 'videocam-outline'} size={16} color="#FFFFFF" />
+                <Text style={styles.visualButtonText}>{visual.on ? '라디오로 듣기' : '보이는 라디오'}</Text>
+              </Pressable>
+            )}
+          </View>
 
           <View style={styles.songBox}>
             <Ionicons name="musical-notes-outline" size={18} color={colors.textSecondary} />
             <Text style={styles.songText} numberOfLines={1}>
-              {error ?? '선곡 정보가 없어요'}
+              {error ?? (latestSong ? `${latestSong.title}${latestSong.artist ? ` - ${latestSong.artist}` : ''}` : '선곡 정보가 없어요')}
             </Text>
           </View>
 
@@ -78,7 +160,7 @@ export default function PlayerScreen() {
             <Pressable hitSlop={12} onPress={() => playPrev(true)}>
               <Ionicons name="play-skip-back" size={26} color="#FFFFFF" />
             </Pressable>
-            <Pressable onPress={() => togglePlay()} style={styles.playButton}>
+            <Pressable onPress={() => (visual.on ? visual.togglePlay() : togglePlay())} style={styles.playButton}>
               {isBuffering ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
@@ -103,19 +185,94 @@ export default function PlayerScreen() {
             ))}
           </View>
 
-          <View style={styles.tabBody}>
-            {tab === 'next' ? (
-              <Text style={styles.placeholder}>편성 정보는 백엔드가 연결되면 표시돼요.</Text>
+          <ScrollView style={styles.tabScroll} contentContainerStyle={styles.tabBody}>
+            {!isApiConfigured ? (
+              <Text style={styles.placeholder}>편성 서버가 연결되면 표시돼요.</Text>
+            ) : !hasProgramData(channel) ? (
+              <Text style={styles.placeholder}>이 채널은 편성·선곡 정보를 아직 제공하지 않아요.</Text>
+            ) : tab === 'next' ? (
+              <UpNext channel={channel} />
             ) : (
-              <>
-                <Text style={styles.emptyTitle}>선곡 정보가 없어요</Text>
-                <Text style={styles.placeholder}>곡이 재생되면 선곡 정보를 확인할 수 있어요</Text>
-              </>
+              <SongList channel={channel} />
             )}
-          </View>
+          </ScrollView>
         </View>
       </View>
     </LinearGradient>
+  );
+}
+
+/** 지금 방송 중인 프로그램부터 이어지는 편성 (새벽 방송은 전날 편성에 들어 있어 어제·오늘을 합친다) */
+function UpNext({ channel }: { channel: Channel }) {
+  const today = kstDate();
+  const { data, error, loading } = useApi<ScheduleSlot[]>(
+    `upnext:${channel.id}:${today}`,
+    async () => {
+      const [y, t] = await Promise.all([getSchedule(channel.id, kstDate(-1)), getSchedule(channel.id, today)]);
+      return [...y, ...t];
+    },
+    { ttlMs: 5 * 60_000 },
+  );
+  const upcoming = (data ?? []).filter((s) => Date.parse(s.ends_at) > Date.now()).slice(0, 8);
+
+  if (loading) return <ActivityIndicator color={colors.textSecondary} />;
+  if (error) return <Text style={styles.placeholder}>{error}</Text>;
+  if (upcoming.length === 0) return <Text style={styles.placeholder}>이어지는 편성 정보가 없어요.</Text>;
+  return (
+    <View style={styles.list}>
+      {upcoming.map((s) => {
+        const live = isOnAir(s);
+        return (
+          <View key={s.id} style={styles.listRow}>
+            <Text style={[styles.listTime, live && { color: colors.primary }]}>{kstTime(s.starts_at)}</Text>
+            <Text style={[styles.listTitle, live && { fontWeight: '700' }]} numberOfLines={1}>
+              {s.title}
+            </Text>
+            {live && <Text style={styles.liveTag}>방송 중</Text>}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** 오늘 선곡표 (최신 곡이 위) */
+function SongList({ channel }: { channel: Channel }) {
+  const today = kstDate();
+  const { data, error, loading } = useApi<Song[]>(`songs:${channel.id}:${today}`, () => getSongs(channel.id, today), {
+    ttlMs: 30_000,
+    refreshMs: 60_000,
+  });
+  const songs = data ?? [];
+
+  if (loading) return <ActivityIndicator color={colors.textSecondary} />;
+  if (error) return <Text style={styles.placeholder}>{error}</Text>;
+  if (songs.length === 0) {
+    return (
+      <>
+        <Text style={styles.emptyTitle}>선곡 정보가 없어요</Text>
+        <Text style={styles.placeholder}>곡이 재생되면 선곡 정보를 확인할 수 있어요</Text>
+      </>
+    );
+  }
+  return (
+    <View style={styles.list}>
+      {songs.map((song) => (
+        <View key={`${song.played_at}-${song.title}`} style={styles.listRow}>
+          <Text style={styles.listTime}>{kstTime(song.played_at)}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.listTitle} numberOfLines={1}>
+              {song.title}
+            </Text>
+            {song.artist && (
+              <Text style={styles.listSub} numberOfLines={1}>
+                {song.artist}
+              </Text>
+            )}
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -133,6 +290,22 @@ const styles = StyleSheet.create({
   },
   headerTitle: { flex: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   artWrap: { alignSelf: 'center', marginTop: 16 },
+  programArt: { borderRadius: radius.box, overflow: 'hidden', backgroundColor: colors.surface },
+  video: { borderRadius: radius.box, overflow: 'hidden', backgroundColor: '#000000' },
+  videoLoading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  videoLoadingText: { color: 'rgba(255,255,255,0.8)', fontSize: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  visualButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  visualButtonOn: { backgroundColor: colors.primary },
+  visualButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
   art: { borderRadius: radius.box },
   onAir: {
     position: 'absolute',
@@ -182,7 +355,14 @@ const styles = StyleSheet.create({
   tabActive: { borderBottomColor: '#FFFFFF' },
   tabText: { color: colors.textSecondary, fontSize: 14 },
   tabTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  tabBody: { alignItems: 'center', paddingTop: 28 },
+  tabScroll: { flex: 1 },
+  tabBody: { alignItems: 'center', paddingTop: 20, paddingBottom: 24 },
+  list: { alignSelf: 'stretch' },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9 },
+  listTime: { width: 44, color: colors.textSecondary, fontSize: 13, fontVariant: ['tabular-nums'] },
+  listTitle: { flex: 1, color: '#FFFFFF', fontSize: 14 },
+  listSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  liveTag: { color: colors.live, fontSize: 11, fontWeight: '700' },
   emptyTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', marginBottom: 6 },
   placeholder: { color: colors.textSecondary, fontSize: 13, textAlign: 'center' },
   closeButton: { marginTop: 16, paddingHorizontal: 20, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
