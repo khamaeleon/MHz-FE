@@ -17,6 +17,7 @@ import { AD_BANNER_HEIGHT, AdBanner } from '../../src/components/AdSlot';
 import { useBottomBarSpace } from '../../src/components/BottomBar';
 import { ChannelArt } from '../../src/components/ChannelArt';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { useActiveChannels } from '../../src/data/activeChannels';
 import { CHANNELS, getChannel, hasProgramData } from '../../src/data/channels';
 import { playChannelById } from '../../src/player/controller';
 import { usePlayerStore } from '../../src/store/player';
@@ -55,6 +56,7 @@ function dayInfo(date: string) {
 export default function ScheduleScreen() {
   const bottomSpace = useBottomBarSpace();
   const currentId = usePlayerStore((s) => s.currentId);
+  const channels = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
   const [channelId, setChannelId] = useState(currentId ?? CHANNELS[0].id);
   const channel = getChannel(channelId) ?? CHANNELS[0];
   const dates = useMemo(() => DAY_OFFSETS.map((n) => kstDate(n)), []);
@@ -107,7 +109,7 @@ export default function ScheduleScreen() {
         style={styles.channelsScroll}
         contentContainerStyle={styles.channels}
       >
-        {CHANNELS.map((c) => {
+        {channels.map((c) => {
           const selected = c.id === channelId;
           return (
             <Pressable key={c.id} onPress={() => setChannelId(c.id)} style={[styles.logo, selected && styles.logoSelected]}>

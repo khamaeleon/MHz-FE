@@ -1,23 +1,47 @@
 import { Stack } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { playLaunchAudioAd } from '../src/ads/audioAd';
+import { AnimatedSplash } from '../src/components/AnimatedSplash';
+import { loadAdSettingsWithin } from '../src/ads/adSettings';
+import { activeChannels, isChannelActive } from '../src/data/activeChannels';
 import { initAds } from '../src/ads/init';
 import { usePlayerStore } from '../src/store/player';
 import { startCellularGuard } from '../src/player/cellularGuard';
 import { playChannelById } from '../src/player/controller';
+import { useNowPlayingSync } from '../src/player/useNowPlayingSync';
 import { setupPlayer } from '../src/player/engine';
 import { usePrefs, waitForPrefs } from '../src/store/prefs';
 import { colors } from '../src/theme';
 
 SplashScreen.preventAutoHideAsync();
+// 앱은 세로 고정. 플레이어 화면만 회전을 풀어 가로일 때 이미지·영상을 전체화면으로 보여 준다(app/player.tsx)
+ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
+
+// 알림 플레이어 등 앱 밖에서 /player 로 바로 들어와도 아래에 탭 화면을 깔아 둔다(뒤로 가면 LIVE)
+export const unstable_settings = { initialRouteName: '(tabs)' };
+
+/** 시작 광고를 재생할 때 스플래시를 보여 주는 시간 (앱 시작부터) */
+const SPLASH_SHOW_MS = 7000;
+const appStartedAt = Date.now();
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
+  // 움직이는 스플래시(AnimatedSplash): showSplash 가 false 가 되면 사라지고, 다 사라지면 splashMounted 도 false
+  const [showSplash, setShowSplash] = useState(true);
+  const [splashMounted, setSplashMounted] = useState(true);
+  // 움직이는 스플래시가 같은 로고를 그리면 네이티브(정지) 스플래시를 내린다
+  const hideNativeSplash = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+  const unmountSplash = useCallback(() => setSplashMounted(false), []);
+  // 잠금화면·알림 플레이어에 지금 방송 프로그램 제목·이미지
+  useNowPlayingSync();
 
   useEffect(() => {
     (async () => {
@@ -30,18 +54,38 @@ export default function RootLayout() {
       // '셀룰러 데이터로 재생'이 꺼져 있으면 재생 중 셀룰러 전환·설정 변경 때 재생을 멈춘다
       startCellularGuard();
       setReady(true);
-      await SplashScreen.hideAsync();
 
-      // 광고: 화면이 뜬 뒤에 추적 허용·동의 팝업을 띄우고 SDK 초기화 (기다리지 않는다)
-      void initAds();
+      // 시작 오디오 광고(인트로, 1회)는 스플래시가 떠 있는 동안 시작한다.
+      // (스플래시 = 네이티브 정지 화면에 이어서 같은 로고가 움직이는 AnimatedSplash)
+      // 광고 설정(지면 ID 등)을 서버 /config 에서 읽고(최대 1.5초) 광고를 받아 재생하고,
+      // 스플래시는 앱 시작부터 SPLASH_SHOW_MS(7초) 동안 보여 준 뒤 내린다. 광고는 홈 화면에서도 끝까지 이어진다.
+      // 광고가 꺼져 있거나 못 받았거나 7초 전에 끝나면 그때 바로 내린다(광고가 늦게 오면 홈에서 재생).
+      let splashHidden = false;
+      const hideSplash = () => {
+        if (splashHidden) return;
+        splashHidden = true;
+        hideNativeSplash(); // 움직이는 스플래시가 아직 안 그려졌을 때를 대비
+        setShowSplash(false);
+        // 광고 SDK: 화면이 뜬 뒤에 추적 허용·동의 팝업을 띄우고 초기화 (기다리지 않는다)
+        void initAds();
+      };
+      const splashTimer = setTimeout(hideSplash, Math.max(0, appStartedAt + SPLASH_SHOW_MS - Date.now()));
 
-      // 시작 오디오 광고(1회): 노출 보고 후 mp3 재생. 끝나거나 실패하면 다음으로 넘어간다
-      await playLaunchAudioAd();
+      await loadAdSettingsWithin(1500);
+      const adDone = playLaunchAudioAd();
+      // 광고가 없거나(꺼짐·못 받음) 실패해 끝났으면 바로 스플래시를 내린다
+      adDone.then(() => {
+        clearTimeout(splashTimer);
+        hideSplash();
+      });
+      await adDone;
 
-      // 자동 재생: 광고가 끝난 뒤 마지막으로 들은 채널을 재생 (그사이 사용자가 직접 재생했으면 건너뜀)
+      // 자동 재생(기본 켜짐): 광고가 끝난 뒤 마지막으로 들은 채널을 재생 (그사이 사용자가 직접 재생했으면 건너뜀).
+      // 처음 설치해서 들은 채널이 없거나 그 채널이 어드민에서 꺼졌으면 목록의 첫 채널(LIVE 상단 카드에 보이는 채널)
       const { settings, lastChannelId } = usePrefs.getState();
-      if (settings.autoplay && lastChannelId && !usePlayerStore.getState().currentId) {
-        playChannelById(lastChannelId);
+      const target = lastChannelId && isChannelActive(lastChannelId) ? lastChannelId : activeChannels()[0]?.id;
+      if (settings.autoplay && target && !usePlayerStore.getState().currentId) {
+        playChannelById(target);
       }
     })();
   }, []);
@@ -61,6 +105,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="favorites" />
         </Stack>
+        {splashMounted && <AnimatedSplash visible={showSplash} onShown={hideNativeSplash} onHidden={unmountSplash} />}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

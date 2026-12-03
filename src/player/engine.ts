@@ -26,5 +26,7 @@ export const setupPlayer = () => engine.setup();
 export const playStream = engine.play;
 export const pauseStream = () => engine.pause();
 export const stopStream = () => engine.stop();
+export const setStreamVolume = (volume: number) => engine.setVolume(volume);
 export const isStreamActive = () => engine.isActive();
+export const setNowPlaying = engine.setNowPlaying;
 export const useEngineStatus = engine.useStatus;

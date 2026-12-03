@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackHeader } from '../src/components/BackHeader';
 import { ChannelArt } from '../src/components/ChannelArt';
-import { CHANNELS, frequencyLabel } from '../src/data/channels';
+import { useActiveChannels } from '../src/data/activeChannels';
+import { frequencyLabel } from '../src/data/channels';
 import { playChannelById } from '../src/player/controller';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
@@ -14,9 +15,10 @@ export default function FavoritesScreen() {
   const favorites = usePrefs((s) => s.favorites);
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
   const currentId = usePlayerStore((s) => s.currentId);
+  const all = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
   const channels = favorites
-    .map((id) => CHANNELS.find((c) => c.id === id))
-    .filter((c): c is (typeof CHANNELS)[number] => Boolean(c));
+    .map((id) => all.find((c) => c.id === id))
+    .filter((c): c is (typeof all)[number] => Boolean(c));
 
   return (
     <SafeAreaView style={styles.screen}>

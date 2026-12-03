@@ -2,12 +2,13 @@ import { isExpoGo } from '../player/env';
 
 /**
  * AdMob 설정. 앱 ID 는 app.json(react-native-google-mobile-ads 플러그인)에 있다.
+ * AD_UNITS 는 기본값이고, 서버 /config 의 admob_units(어드민 페이지)가 있으면 그 값을 쓴다(adSettings.ts).
  * 단위 ID 1·2 를 어느 형식으로 만들었는지 콘솔에서 확인 못 해서, 받은 순서대로
  * 1 = 네이티브 고급형(LIVE 그리드), 2 = 배너(편성 탭)로 연결했다. 다르면 여기 두 줄만 바꾸면 된다.
  */
 export const AD_UNITS = {
-  liveNative: 'ca-app-pub-9915958496688455/4315506643',
-  scheduleBanner: 'ca-app-pub-9915958496688455/6563938021',
+  liveNative: 'ca-app-pub-9915958496688455/4704201060',
+  scheduleBanner: 'ca-app-pub-9915958496688455/1456125156',
 };
 
 /**
@@ -16,7 +17,5 @@ export const AD_UNITS = {
  */
 export const adsAvailable = !isExpoGo;
 
-/** 앱 시작 시 오디오 광고 (oaple DSP, VAST 3.0). src/ads/audioAd.ts 가 쓴다. expo-audio 라 Expo Go 에서도 동작 */
-export const AUDIO_AD_URL =
-  'https://dsp.oaple.co.kr/audio/ad?mediaScriptNo=49003821-554a-437a-b1eb-1512a40570d1&output=xml';
+/** 오디오 광고(oaple, 시작 광고·채널 재생 전 광고)의 지면 ID·횟수 제한은 adSettings.ts */
 export const useTestAds = __DEV__;

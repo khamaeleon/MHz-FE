@@ -52,4 +52,7 @@ if __name__ == '__main__':
     splash = Image.new('RGBA', (mark.width + pad * 2, mark.height + pad * 2), (0, 0, 0, 0))
     splash.alpha_composite(mark, (pad, pad))
     splash.save('assets/splash-icon.png', optimize=True)
-    print('저장: assets/icon.png, assets/adaptive-icon.png, assets/splash-icon.png')
+    # 앱 안 헤더 로고 (투명, 여백 없이). 화면에서 22pt 높이로 쓰므로 @3x 이상 선명하게 높이 132px
+    logo_h = 132
+    mark.resize((round(mark.width * logo_h / mark.height), logo_h), Image.LANCZOS).save('assets/logo.png', optimize=True)
+    print('저장: assets/icon.png, assets/adaptive-icon.png, assets/splash-icon.png, assets/logo.png')

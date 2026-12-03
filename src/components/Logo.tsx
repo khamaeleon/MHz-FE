@@ -1,58 +1,19 @@
-import { Text, View } from 'react-native';
-
-import { colors } from '../theme';
+import { Image } from 'expo-image';
 
 /**
- * 앱 아이콘(assets/design/icon-source.png)과 같은 "막대로 만든 M".
- * 양 끝은 전체 높이, 안쪽 막대는 위에서 내려온 이퀄라이저 모양. [위쪽 여백, 높이] 비율
+ * 앱 로고 (M6Hz: 막대 M + 작은 6 + Hz). 앱 아이콘과 같은 원본에서 떼어 낸 이미지(assets/logo.png)를 쓴다.
+ * 로고를 바꿀 때는 scripts/make-app-icons.py 로 아이콘과 함께 다시 만든다.
  */
-const BARS: [number, number][] = [
-  [0, 1],
-  [0.18, 0.41],
-  [0.37, 0.4],
-  [0.18, 0.41],
-  [0, 1],
-];
+const LOGO = require('../../assets/logo.png');
+const RATIO = 350 / 132; // assets/logo.png 가로/세로
 
-/** 파형 막대 M 마크 */
-export function WaveMark({ size = 20, color = colors.primary }: { size?: number; color?: string }) {
-  const barWidth = Math.max(2, Math.round(size * 0.2));
-  const gap = Math.max(1, Math.round(size * 0.05));
+export function BrandLogo({ height = 22 }: { height?: number }) {
   return (
-    <View style={{ flexDirection: 'row', height: size, gap }}>
-      {BARS.map(([top, h], i) => (
-        <View
-          key={i}
-          style={{
-            width: barWidth,
-            marginTop: size * top,
-            height: size * h,
-            borderRadius: Math.max(1, barWidth * 0.15),
-            backgroundColor: color,
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** 막대 M + Hz 워드마크 */
-export function Wordmark({ size = 28 }: { size?: number }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <WaveMark size={size} />
-      <Text
-        style={{
-          marginLeft: size * 0.08,
-          fontSize: size * 1.3,
-          lineHeight: size * 1.3,
-          fontWeight: '800',
-          color: colors.text,
-          letterSpacing: -0.5,
-        }}
-      >
-        Hz
-      </Text>
-    </View>
+    <Image
+      source={LOGO}
+      style={{ height, width: height * RATIO }}
+      contentFit="contain"
+      accessibilityLabel="M6Hz"
+    />
   );
 }

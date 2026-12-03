@@ -1,5 +1,14 @@
 import type { Channel } from '../data/channels';
 
+/** 잠금화면·알림 플레이어에 보여 줄 정보 (지금 방송 중인 프로그램) */
+export type NowPlayingInfo = {
+  channelId: string;
+  title: string;
+  artist: string;
+  /** https 이미지 주소. 없으면 앱 아이콘 */
+  artworkUrl: string | null;
+};
+
 export type PlaybackStatus = {
   isPlaying: boolean;
   isBuffering: boolean;
@@ -12,7 +21,11 @@ export type Engine = {
   play(channel: Channel, isLatest: () => boolean): Promise<void>;
   pause(): Promise<void>;
   stop(): Promise<void>;
+  /** 0~1. Android 프리롤 광고 동안 라디오를 소리 없이 미리 틀어 둘 때 쓴다(controller.ts) */
+  setVolume(volume: number): Promise<void>;
   isActive(): Promise<boolean>;
+  /** 잠금화면·알림 플레이어 정보 바꾸기 (그 채널을 재생 중이 아니면 다음 재생 때 쓴다) */
+  setNowPlaying(info: NowPlayingInfo): Promise<void>;
   /** React hook */
   useStatus(): PlaybackStatus;
 };

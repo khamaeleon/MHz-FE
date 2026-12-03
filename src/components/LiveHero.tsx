@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { kstTime, slotProgress, type ChannelLive } from '../api/client';
 import { frequencyLabel, hasVisual, type Channel } from '../data/channels';
@@ -24,10 +24,12 @@ type Props = { channel: Channel; live: ChannelLive | undefined; tick: number };
 
 function useHeroControls(channel: Channel) {
   const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
-  const { isPlaying, isBuffering } = usePlaybackStatus();
+  const { isPlaying } = usePlaybackStatus();
+  const adPlaying = usePlayerStore((s) => isCurrent && s.adPlaying);
   return {
+    /** 채널 재생 전 광고가 나오는 중 */
+    adPlaying,
     playing: isCurrent && isPlaying,
-    buffering: isCurrent && isBuffering,
     /** 재생 중인 채널이면 재생/일시정지, 아니면 이 채널을 재생 */
     toggle: () => (isCurrent ? void togglePlay() : void playChannelById(channel.id, { fromUser: true })),
     /** 플레이어 화면 열기 (재생 전이면 재생부터) */
@@ -38,6 +40,9 @@ function useHeroControls(channel: Channel) {
   };
 }
 
+/** 채널 재생 전 광고가 나오는 동안 시간 줄 대신 보여 주는 안내 */
+export const AD_NOTICE = '광고가 끝나면 바로 재생돼요';
+
 function remainingLabel(endsAt: string, now: number): string {
   const min = Math.max(0, Math.round((Date.parse(endsAt) - now) / 60_000));
   return min >= 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분 남음` : `${min}분 남음`;
@@ -46,12 +51,10 @@ function remainingLabel(endsAt: string, now: number): string {
 function PlayButton({
   size,
   playing,
-  buffering,
   onPress,
 }: {
   size: number;
   playing: boolean;
-  buffering: boolean;
   onPress: () => void;
 }) {
   return (
@@ -61,16 +64,12 @@ function PlayButton({
       style={[styles.play, { width: size, height: size, borderRadius: size / 2 }]}
       accessibilityLabel={playing ? '일시정지' : '재생'}
     >
-      {buffering ? (
-        <ActivityIndicator size="small" color="#FFFFFF" />
-      ) : (
-        <Ionicons
-          name={playing ? 'pause' : 'play'}
-          size={size * 0.45}
-          color="#FFFFFF"
-          style={!playing && { marginLeft: 2 }}
-        />
-      )}
+      <Ionicons
+        name={playing ? 'pause' : 'play'}
+        size={size * 0.45}
+        color="#FFFFFF"
+        style={!playing && { marginLeft: 2 }}
+      />
     </Pressable>
   );
 }
@@ -94,7 +93,7 @@ function IconButton({
 export function LiveHero({ channel, live, tick }: Props) {
   const now = live?.now ?? null;
   const song = live?.latest_song ?? null;
-  const { playing, buffering, toggle, open } = useHeroControls(channel);
+  const { adPlaying, playing, toggle, open } = useHeroControls(channel);
 
   return (
     <View style={styles.card}>
@@ -147,15 +146,17 @@ export function LiveHero({ channel, live, tick }: Props) {
       )}
 
       <View style={styles.controls}>
-        <PlayButton size={38} playing={playing} buffering={buffering} onPress={toggle} />
+        <PlayButton size={38} playing={playing} onPress={toggle} />
         <Pressable onPress={open} style={styles.controlText}>
           <Text style={styles.channel} numberOfLines={1}>
             {channel.name} <Text style={styles.freq}>{frequencyLabel(channel)}</Text>
           </Text>
           <Text style={styles.time} numberOfLines={1}>
-            {now
-              ? `${kstTime(now.starts_at)} ~ ${kstTime(now.ends_at)} · ${remainingLabel(now.ends_at, tick)}`
-              : '실시간 라이브'}
+            {adPlaying
+              ? AD_NOTICE
+              : now
+                ? `${kstTime(now.starts_at)} ~ ${kstTime(now.ends_at)} · ${remainingLabel(now.ends_at, tick)}`
+                : '실시간 라이브'}
           </Text>
         </Pressable>
         <IconButton name="play-skip-back" label="이전 채널" onPress={() => void playPrev(true)} />
@@ -167,7 +168,7 @@ export function LiveHero({ channel, live, tick }: Props) {
 }
 
 /**
- * 작은 재생 바. LIVE 탭 스크롤 고정 바와 다른 탭의 하단 미니 플레이어(MiniPlayer)가 같이 쓴다.
+ * 작은 재생 바. LIVE 탭에서 스크롤하면 상단에 고정된다.
  * subtitle 을 주면 아래 줄을 그것으로 바꾼다(오류 표시 등).
  */
 export function LiveHeroCompact({
@@ -177,7 +178,7 @@ export function LiveHeroCompact({
   subtitle,
 }: Props & { subtitle?: string | null }) {
   const now = live?.now ?? null;
-  const { playing, buffering, toggle, open } = useHeroControls(channel);
+  const { adPlaying, playing, toggle, open } = useHeroControls(channel);
 
   return (
     <Pressable onPress={open} style={styles.compact}>
@@ -198,10 +199,14 @@ export function LiveHeroCompact({
         </Text>
         <Text style={styles.time} numberOfLines={1}>
           {subtitle ??
-            (now ? `${channel.name} · ${remainingLabel(now.ends_at, tick)}` : `${frequencyLabel(channel)} 라이브`)}
+            (adPlaying
+              ? AD_NOTICE
+              : now
+                ? `${channel.name} · ${remainingLabel(now.ends_at, tick)}`
+                : `${frequencyLabel(channel)} 라이브`)}
         </Text>
       </View>
-      <PlayButton size={32} playing={playing} buffering={buffering} onPress={toggle} />
+      <PlayButton size={32} playing={playing} onPress={toggle} />
       <IconButton name="play-skip-forward" label="다음 채널" onPress={() => void playNext(true)} />
       {now && (
         <View style={styles.compactBar}>

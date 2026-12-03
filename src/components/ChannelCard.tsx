@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { slotProgress, type ChannelLive } from '../api/client';
 import { frequencyLabel, type Channel } from '../data/channels';
@@ -17,7 +19,7 @@ import { OnAirBadge } from './OnAirBadge';
  * LIVE 그리드 카드 (시안 A): 위는 방송 이미지, 아래는 채널명·프로그램명.
  * 방송 이미지에 이미 글자가 들어 있는 경우가 많아서 이미지 위에 글자를 얹지 않는다.
  */
-export function ChannelCard({
+export const ChannelCard = memo(function ChannelCard({
   channel,
   now = null,
   tick,
@@ -31,11 +33,11 @@ export function ChannelCard({
   const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
   const isFavorite = usePrefs((s) => s.favorites.includes(channel.id));
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
-  const { isPlaying, isBuffering } = usePlaybackStatus();
 
   return (
     <Pressable
-      onPress={() => playChannelById(channel.id, { fromUser: true })}
+      // 이미 선택된(재생 중인) 채널을 한 번 더 누르면 플레이어 상세 화면으로, 아니면 그 채널 재생
+      onPress={() => (isCurrent ? router.push('/player') : playChannelById(channel.id, { fromUser: true }))}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.thumb, isCurrent && styles.thumbActive]}>
@@ -60,16 +62,7 @@ export function ChannelCard({
           />
         </Pressable>
 
-        {isCurrent && <OnAirBadge active={isPlaying} style={styles.onAir} />}
-        {isCurrent && (
-          <View style={styles.playing}>
-            {isBuffering ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Equalizer active={isPlaying} size={11} />
-            )}
-          </View>
-        )}
+        {isCurrent && <NowPlayingMarks />}
 
         {now && (
           <View style={styles.bar}>
@@ -86,12 +79,29 @@ export function ChannelCard({
       </Text>
     </Pressable>
   );
+});
+
+/**
+ * 재생 중인 카드에만 붙는 ON AIR·이퀄라이저. 재생 상태 구독을 여기로 떼어 내서
+ * 상태가 바뀌어도 카드 30개가 아니라 이 표시 하나만 다시 그려진다.
+ */
+function NowPlayingMarks() {
+  const { isPlaying } = usePlaybackStatus();
+  return (
+    <>
+      <OnAirBadge active={isPlaying} style={styles.onAir} />
+      <View style={styles.playing}>
+        <Equalizer active={isPlaying} size={11} />
+      </View>
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
   card: { flex: 1 },
   thumb: {
-    aspectRatio: 16 / 10,
+    // 3:2 — 광고 칸 미디어 뷰가 AdMob 권장 최소 120×120 을 넘게(2열 폭 약 184 → 높이 약 123). 채널 카드·광고 칸·광고 대체 칸이 같은 비율
+    aspectRatio: 3 / 2,
     borderRadius: radius.card,
     overflow: 'hidden',
     backgroundColor: colors.surface,

@@ -4,9 +4,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { usePlayerStore } from '../store/player';
 import { colors, radius } from '../theme';
-import { MiniPlayer } from './MiniPlayer';
 
 /**
  * 탭 이동은 탭바 props(navigation 등)에 기대지 않고 expo-router 주소로 처리한다.
@@ -18,21 +16,28 @@ const TABS: { href: Href; path: string; label: string; icon: keyof typeof Ionico
   { href: '/my', path: '/my', label: '마이', icon: 'person-outline' },
 ];
 
-/** LIVE 탭은 상단 카드에 재생 바가 붙어 있어서 하단 미니 플레이어를 숨긴다 */
-const showsMiniPlayer = (pathname: string) => pathname !== '/';
+/**
+ * 하단 탭바에서 LIVE 탭으로 옮겨 왔는지 표시. LIVE 화면이 이 값을 보고 광고를 새로 받는다.
+ * (주소를 구독하면 탭을 옮길 때마다 탭 화면이 전부 다시 그려져서 이렇게 한다)
+ */
+let enteredLiveFromTab = false;
+export function consumeLiveTabEntry(): boolean {
+  const v = enteredLiveFromTab;
+  enteredLiveFromTab = false;
+  return v;
+}
 
 /**
- * 하단 영역: (LIVE 외 탭) 물방울 유리 미니 플레이어 + 불투명 배경의 캡슐형 탭바.
- * 미니 플레이어는 화면 위에 떠서 뒤로 목록이 비치고, 탭바 줄은 처음처럼 앱 배경색으로 채운다.
+ * 하단 영역: 불투명 배경의 캡슐형 탭바. 재생 조작은 LIVE 탭 상단 카드와 플레이어 화면에서 한다
+ * (하단 미니 플레이어는 2026-12-01 제거).
  */
 export function BottomBar() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
 
   return (
-    // box-none: 미니 플레이어 옆 빈 곳의 터치는 뒤 화면으로 넘긴다(떠 있어도 화면 버튼이 눌린다)
+    // box-none: 탭바 바깥 빈 곳의 터치는 뒤 화면으로 넘긴다
     <View pointerEvents="box-none" style={styles.wrap}>
-      {showsMiniPlayer(pathname) && <MiniPlayer />}
       <View style={[styles.navArea, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <BlurView intensity={40} tint="dark" style={styles.bar}>
           {TABS.map((tab) => {
@@ -41,7 +46,9 @@ export function BottomBar() {
               <Pressable
                 key={tab.path}
                 onPress={() => {
-                  if (!focused) router.navigate(tab.href);
+                  if (focused) return;
+                  if (tab.path === '/') enteredLiveFromTab = true;
+                  router.navigate(tab.href);
                 }}
                 style={[styles.item, focused && styles.itemActive]}
               >
@@ -81,12 +88,9 @@ const styles = StyleSheet.create({
 });
 
 const BAR_HEIGHT = 58; // 탭바(안쪽 여백 + 아이콘 + 글자)
-const MINI_HEIGHT = 60; // 미니 플레이어(작은 재생 바 52) + 아래 간격
 
-/** 떠 있는 하단 영역에 마지막 항목이 가리지 않도록 스크롤 화면 맨 아래에 줄 여백 */
+/** 떠 있는 하단 탭바에 마지막 항목이 가리지 않도록 스크롤 화면 맨 아래에 줄 여백 (주소와 무관해 탭 이동 때 다시 그려지지 않는다) */
 export function useBottomBarSpace(): number {
   const insets = useSafeAreaInsets();
-  const pathname = usePathname();
-  const hasMini = usePlayerStore((s) => s.currentId !== null) && showsMiniPlayer(pathname);
-  return Math.max(insets.bottom, 12) + 8 + BAR_HEIGHT + (hasMini ? MINI_HEIGHT : 0) + 16;
+  return Math.max(insets.bottom, 12) + 8 + BAR_HEIGHT + 16;
 }

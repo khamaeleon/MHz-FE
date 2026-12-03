@@ -1,0 +1,130 @@
+import { Platform } from 'react-native';
+
+import { apiGet, isApiConfigured } from '../api/client';
+import { AD_UNITS } from './config';
+
+/**
+ * 서버에서 바꿀 수 있는 광고 설정. 앱 시작 시 GET /config 를 한 번 읽는다(MHz-BE app_config 테이블).
+ * 어드민 페이지(https://mhz.api.adpilot.co.kr/admin)에서 고치면 앱을 다시 실행할 때 반영된다.
+ * 서버에 값이 없거나 못 받거나 형식이 틀린 항목은 앱 기본값을 쓴다.
+ *
+ * - audio_ads (오디오 광고, oaple):
+ *   { "launch":  { "enabled": true, "media_script_no": "4900…" },
+ *     "preroll": { "enabled": true, "media_script_no": "93c1…", "min_interval_sec": 10,
+ *                  "channels": { "kbs-cool": "93c1…", … } } }   ← 채널별 지면, 없는 채널은 media_script_no
+ * - admob_units (AdMob 광고 단위, 플랫폼별):
+ *   { "live_native": { "ios": "ca-app-pub-…/…", "android": "…" }, "schedule_banner": { "ios": "…", "android": "…" } }
+ */
+
+export type AudioAdSlotSettings = {
+  enabled: boolean;
+  /** oaple 광고 지면 ID */
+  mediaScriptNo: string;
+};
+
+export type AudioAdSettings = {
+  /** 앱 시작 시 1회 */
+  launch: AudioAdSlotSettings;
+  /** 채널을 고를 때 라디오보다 먼저 */
+  preroll: AudioAdSlotSettings & {
+    /** 횟수 제한: 직전 프리롤이 끝나고 이 시간(초)이 지나야 다시 재생. 0 이면 매번 */
+    minIntervalSec: number;
+    /** 채널 id → 그 채널의 지면 ID. 없는 채널은 mediaScriptNo(기본 지면) */
+    channels: Record<string, string>;
+  };
+};
+
+export const DEFAULT_AUDIO_AD_SETTINGS: AudioAdSettings = {
+  launch: { enabled: true, mediaScriptNo: '49003821-554a-437a-b1eb-1512a40570d1' },
+  preroll: { enabled: true, mediaScriptNo: '93c12425-79c6-4a31-9ac6-cd23c63839a0', minIntervalSec: 10, channels: {} },
+};
+
+/** 광고 지면 ID → VAST 요청 주소 */
+export function audioAdUrl(mediaScriptNo: string): string {
+  return `https://dsp.oaple.co.kr/audio/ad?mediaScriptNo=${encodeURIComponent(mediaScriptNo)}&output=xml`;
+}
+
+let settings: AudioAdSettings = DEFAULT_AUDIO_AD_SETTINGS;
+let loading: Promise<void> | null = null;
+
+export function getAudioAdSettings(): AudioAdSettings {
+  return settings;
+}
+
+/** 이 채널의 채널 재생 전 광고 지면 ID (채널별 값이 없으면 기본 지면) */
+export function prerollMediaScriptNo(channelId: string): string {
+  return settings.preroll.channels[channelId] ?? settings.preroll.mediaScriptNo;
+}
+
+/** AdMob 광고 단위 ID (이 기기 플랫폼 것). 기본값은 config.ts 의 AD_UNITS */
+export type AdUnits = { liveNative: string; scheduleBanner: string };
+let adUnits: AdUnits = { ...AD_UNITS };
+
+export function getAdUnits(): AdUnits {
+  return adUnits;
+}
+
+/* ---------- 서버 값 해석 (형식이 틀린 항목은 기본값 유지) ---------- */
+
+type Raw = Record<string, unknown>;
+const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.trim() : fallback);
+const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+const MEDIA_SCRIPT_RE = /^[A-Za-z0-9-]{1,64}$/;
+const AD_UNIT_RE = /^ca-app-pub-\d{10,20}\/\d{6,12}$/;
+const unit = (v: unknown, fallback: string) => (typeof v === 'string' && AD_UNIT_RE.test(v.trim()) ? v.trim() : fallback);
+const sec = (v: unknown, fallback: number) =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, 24 * 3600) : fallback;
+
+function parse(raw: unknown): AudioAdSettings {
+  const d = DEFAULT_AUDIO_AD_SETTINGS;
+  if (!isObj(raw)) return d;
+  const launch = isObj(raw.launch) ? raw.launch : {};
+  const preroll = isObj(raw.preroll) ? raw.preroll : {};
+  return {
+    launch: {
+      enabled: bool(launch.enabled, d.launch.enabled),
+      mediaScriptNo: str(launch.media_script_no, d.launch.mediaScriptNo),
+    },
+    preroll: {
+      enabled: bool(preroll.enabled, d.preroll.enabled),
+      mediaScriptNo: str(preroll.media_script_no, d.preroll.mediaScriptNo),
+      minIntervalSec: sec(preroll.min_interval_sec, d.preroll.minIntervalSec),
+      channels: isObj(preroll.channels)
+        ? Object.fromEntries(
+            Object.entries(preroll.channels).flatMap(([id, v]) => {
+              const no = str(v, '');
+              return no && MEDIA_SCRIPT_RE.test(no) ? [[id, no]] : [];
+            }),
+          )
+        : {},
+    },
+  };
+}
+
+function parseAdUnits(raw: unknown): AdUnits {
+  if (!isObj(raw)) return { ...AD_UNITS };
+  const os = Platform.OS === 'android' ? 'android' : 'ios';
+  const pick = (area: unknown, fallback: string) => (isObj(area) ? unit(area[os], fallback) : fallback);
+  return {
+    liveNative: pick(raw.live_native, AD_UNITS.liveNative),
+    scheduleBanner: pick(raw.schedule_banner, AD_UNITS.scheduleBanner),
+  };
+}
+
+/** 앱 시작 시 1회 서버 설정을 읽는다. 실패하면 기본값 그대로. 여러 번 불러도 요청은 한 번 */
+export function loadAdSettings(): Promise<void> {
+  if (!isApiConfigured) return Promise.resolve();
+  loading ??= apiGet<Raw>('/config')
+    .then((cfg) => {
+      settings = parse(cfg.audio_ads);
+      adUnits = parseAdUnits(cfg.admob_units);
+    })
+    .catch(() => undefined);
+  return loading;
+}
+
+/** 설정을 기다리되 ms 를 넘기면 기본값으로 진행 */
+export function loadAdSettingsWithin(ms: number): Promise<void> {
+  return Promise.race([loadAdSettings(), new Promise<void>((r) => setTimeout(r, ms))]);
+}

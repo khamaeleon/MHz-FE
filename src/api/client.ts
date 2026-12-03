@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { setActiveChannelIds } from '../data/activeChannels';
+
 /**
  * MHz-BE API 클라이언트 (편성표·선곡표).
  * 주소는 빌드 시 EXPO_PUBLIC_API_URL 로 넣는다(.env.local 또는 EAS 환경변수). 예: https://api.example.com
@@ -70,6 +72,16 @@ export const getChannelsLive = () => apiGet<ChannelLive[]>('/channels');
 export type Notice = { id: number; title: string; body: string; is_pinned: boolean; published_at: string };
 export type Faq = { id: number; question: string; answer: string; sort_order: number };
 export const getNotices = () => apiGet<Notice[]>('/notices');
+
+/** 검색 (GET /search?q=). 채널은 앱에서 바로 찾으므로 프로그램 결과만 쓴다 */
+export type ProgramHit = {
+  id: number;
+  title: string;
+  thumbnail_url: string | null;
+  channel: { id: string; name: string };
+};
+export const searchPrograms = (q: string) =>
+  apiGet<{ programs: ProgramHit[] }>(`/search?q=${encodeURIComponent(q)}`).then((r) => r.programs ?? []);
 export const getFaqs = () => apiGet<Faq[]>('/faqs');
 export const getNow = (channelId: string) => apiGet<NowInfo>(`/channels/${encodeURIComponent(channelId)}/now`);
 
@@ -152,6 +164,10 @@ export function useChannelsLive(): Map<string, ChannelLive> {
     ttlMs: 60_000,
     refreshMs: 60_000,
   });
+  // 서버는 켜진 채널만 내려 준다 → 어드민에서 끈 채널을 앱 목록에서 숨긴다
+  useEffect(() => {
+    if (data) setActiveChannelIds(data.map((c) => c.id));
+  }, [data]);
   return useMemo(() => new Map((data ?? []).map((c) => [c.id, c])), [data]);
 }
 

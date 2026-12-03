@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { adsAvailable } from '../ads/config';
@@ -18,14 +19,20 @@ const AdMob: typeof import('../ads/AdMobViews') | null = (() => {
   }
 })();
 
-/**
- * LIVE 그리드 안의 광고 칸 (채널 카드 5개마다 1개). AdMob 네이티브 광고(src/ads/AdMobViews).
- * Expo Go 이거나 광고를 못 받으면 같은 크기의 플레이스홀더를 보여 그리드가 어긋나지 않게 한다.
- */
-export function AdSlot({ slot }: { slot: number }) {
-  const placeholder = <AdSlotPlaceholder slot={slot} />;
-  return AdMob ? <AdMob.NativeGridAd fallback={placeholder} /> : placeholder;
+/** 다른 탭에서 LIVE 탭으로 돌아올 때 광고 칸들이 새 광고를 받게 한다 (Expo Go 에서는 아무 일도 안 함) */
+export function refreshLiveAds() {
+  AdMob?.refreshNativeAds();
 }
+
+/**
+ * LIVE 그리드 안의 광고 칸 (위치는 app/(tabs)/index.tsx 의 adPositions). AdMob 네이티브 광고(src/ads/AdMobViews).
+ * Expo Go 이거나 광고를 못 받으면 같은 크기의 플레이스홀더를 보여 그리드가 어긋나지 않게 한다.
+ * LIVE 목록이 갱신될 때 광고 뷰까지 다시 그리지 않게 memo.
+ */
+export const AdSlot = memo(function AdSlot({ slot }: { slot: number }) {
+  const placeholder = <AdSlotPlaceholder slot={slot} />;
+  return AdMob ? <AdMob.NativeGridAd slot={slot} fallback={placeholder} /> : placeholder;
+});
 
 function AdSlotPlaceholder({ slot }: { slot: number }) {
   return (
@@ -50,7 +57,8 @@ function AdSlotPlaceholder({ slot }: { slot: number }) {
 const styles = StyleSheet.create({
   card: { flex: 1 },
   thumb: {
-    aspectRatio: 16 / 10,
+    // 3:2 — 광고 칸 미디어 뷰가 AdMob 권장 최소 120×120 을 넘게(2열 폭 약 184 → 높이 약 123). 채널 카드·광고 칸·광고 대체 칸이 같은 비율
+    aspectRatio: 3 / 2,
     borderRadius: radius.card,
     backgroundColor: colors.surface,
     borderWidth: 1,

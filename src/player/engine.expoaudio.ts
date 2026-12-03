@@ -27,7 +27,11 @@ const engine: Engine = {
     if (!player) {
       player = createAudioPlayer({ uri: url });
       player.addListener('playbackStatusUpdate', (status) => {
-        useStatusStore.setState({ isPlaying: status.playing, isBuffering: status.isBuffering });
+        // 재생 중에는 0.5초마다 상태가 오므로 값이 바뀔 때만 알린다(아니면 구독 화면이 계속 다시 그려진다)
+        const prev = useStatusStore.getState();
+        if (prev.isPlaying !== status.playing || prev.isBuffering !== status.isBuffering) {
+          useStatusStore.setState({ isPlaying: status.playing, isBuffering: status.isBuffering });
+        }
       });
     } else {
       player.replace({ uri: url });
@@ -43,12 +47,21 @@ const engine: Engine = {
     player?.pause();
   },
 
+  async setVolume(volume) {
+    if (player) player.volume = volume;
+  },
+
+  // Expo Go 확인 모드: 잠금화면·알림 플레이어가 없어서 아무것도 하지 않는다
+  async setNowPlaying() {},
+
   async isActive() {
     return player?.playing ?? false;
   },
 
   useStatus() {
-    return useStatusStore();
+    const isPlaying = useStatusStore((s) => s.isPlaying);
+    const isBuffering = useStatusStore((s) => s.isBuffering);
+    return { isPlaying, isBuffering };
   },
 };
 

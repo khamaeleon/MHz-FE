@@ -1,0 +1,36 @@
+import { useMemo } from 'react';
+import { create } from 'zustand';
+
+import { CHANNELS, type Channel } from './channels';
+
+/**
+ * 서버에서 켜 둔 채널(어드민 페이지 '채널' 탭). GET /channels 는 켜진 채널만 내려 주므로
+ * 그 응답의 id 목록을 '켜진 채널'로 쓴다(useChannelsLive 가 받을 때마다 setActiveChannelIds).
+ * 아직 못 받았거나 서버 오류면 null → 앱의 채널을 전부 보여 준다.
+ * 꺼진 채널은 목록·검색·편성 탭·즐겨찾기·이전/다음에서 빠진다. 이미 듣고 있던 재생은 끊지 않는다.
+ */
+const useActiveStore = create<{ ids: Set<string> | null }>(() => ({ ids: null }));
+
+export function setActiveChannelIds(ids: string[]) {
+  // 빈 응답(서버 DB 문제 등)으로 채널이 모두 사라지지 않게 무시한다
+  if (ids.length === 0) return;
+  const prev = useActiveStore.getState().ids;
+  if (prev && prev.size === ids.length && ids.every((id) => prev.has(id))) return;
+  useActiveStore.setState({ ids: new Set(ids) });
+}
+
+export function isChannelActive(id: string): boolean {
+  const ids = useActiveStore.getState().ids;
+  return !ids || ids.has(id);
+}
+
+/** 앱 채널 목록 중 켜진 것만 (순서는 channels.ts 그대로) */
+export function activeChannels(): Channel[] {
+  const ids = useActiveStore.getState().ids;
+  return ids ? CHANNELS.filter((c) => ids.has(c.id)) : CHANNELS;
+}
+
+export function useActiveChannels(): Channel[] {
+  const ids = useActiveStore((s) => s.ids);
+  return useMemo(() => (ids ? CHANNELS.filter((c) => ids.has(c.id)) : CHANNELS), [ids]);
+}

@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { StatusBar } from 'expo-status-bar';
 import { VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,6 +24,7 @@ import {
 } from '../src/api/client';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { Equalizer } from '../src/components/Equalizer';
+import { AD_NOTICE } from '../src/components/LiveHero';
 import { frequencyLabel, getChannel, hasProgramData, type Channel } from '../src/data/channels';
 import { playNext, playPrev, togglePlay } from '../src/player/controller';
 import { usePlaybackStatus } from '../src/player/usePlaybackStatus';
@@ -33,16 +36,31 @@ import { colors, radius } from '../src/theme';
 type Tab = 'next' | 'songs';
 
 export default function PlayerScreen() {
+  // 알림 플레이어에서 바로 들어와 뒤 화면이 없으면 LIVE 탭으로
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const channel = usePlayerStore((s) => getChannel(s.currentId));
   const error = usePlayerStore((s) => s.error);
+  const adPlaying = usePlayerStore((s) => s.adPlaying);
   const isFavorite = usePrefs((s) => (channel ? s.favorites.includes(channel.id) : false));
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
   const audio = usePlaybackStatus();
   const visual = useVisualRadio(channel);
   const isPlaying = visual.on ? visual.isPlaying : audio.isPlaying;
-  const isBuffering = visual.on ? visual.loading : audio.isBuffering;
-  const { width: windowWidth } = useWindowDimensions();
+  // 오디오는 채널을 고르자마자 재생 중으로 보여 준다(usePlaybackStatus). 로딩 표시는 보이는 라디오 영상만
+  const isBuffering = visual.on && visual.loading;
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const videoWidth = windowWidth - 32;
+  const landscape = windowWidth > windowHeight;
+
+  // 이 화면에서만 회전을 푼다(앱은 세로 고정 — app/_layout.tsx). 나가면 다시 세로로
+  useFocusEffect(
+    useCallback(() => {
+      ScreenOrientation.unlockAsync().catch(() => undefined);
+      return () => {
+        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
+      };
+    }, []),
+  );
 
   // 편성·선곡 (MHz-BE). 수집하지 않는 채널이나 서버 미설정이면 호출하지 않는다
   const withData = !!channel && isApiConfigured && hasProgramData(channel);
@@ -62,10 +80,41 @@ export default function PlayerScreen() {
     return (
       <View style={[styles.screen, styles.center, { paddingTop: top, paddingBottom: bottom }]}>
         <Text style={styles.emptyTitle}>재생 중인 채널이 없어요</Text>
-        <Pressable onPress={() => router.back()} style={styles.closeButton}>
+        <Pressable onPress={close} style={styles.closeButton}>
           <Text style={styles.closeText}>닫기</Text>
         </Pressable>
       </View>
+    );
+  }
+
+  // 가로: 이미지(보이는 라디오면 영상)를 전체화면으로. 화면을 누르면 제목·조작 버튼이 잠깐 보인다
+  if (landscape) {
+    return (
+      <FullscreenPlayer
+        title={program?.title ?? channel.name}
+        subtitle={adPlaying ? AD_NOTICE : `${channel.name} · ${frequencyLabel(channel)}`}
+        isPlaying={isPlaying}
+        isBuffering={isBuffering}
+        onToggle={() => (visual.on ? visual.togglePlay() : togglePlay())}
+        visual={visual.available ? { on: visual.on, toggle: visual.toggle } : null}
+        songsChannel={withData ? channel : null}
+      >
+        {visual.on ? (
+          <VideoView
+            player={visual.player}
+            style={StyleSheet.absoluteFill}
+            contentFit="contain"
+            nativeControls={false}
+            allowsPictureInPicture={false}
+            // Android: SurfaceView(기본)는 따로 합성돼 위에 얹은 조작 버튼이 늦게 보이거나 가려졌다 → TextureView
+            surfaceType="textureView"
+          />
+        ) : program?.thumbnail_url ? (
+          <Image source={program.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory-disk" />
+        ) : (
+          <ChannelArt channel={channel} size={Math.min(windowWidth, windowHeight) * 0.6} style={styles.art} />
+        )}
+      </FullscreenPlayer>
     );
   }
 
@@ -73,7 +122,7 @@ export default function PlayerScreen() {
     <LinearGradient colors={[`${channel.colors[0]}99`, colors.bg, colors.bg]} style={styles.screen}>
       <View style={{ flex: 1, paddingTop: top, paddingBottom: bottom }}>
         <View style={styles.header}>
-          <Pressable hitSlop={10} onPress={() => router.back()} style={styles.headerButton}>
+          <Pressable hitSlop={10} onPress={close} style={styles.headerButton}>
             <Ionicons name="chevron-down" size={20} color="#FFFFFF" />
           </Pressable>
           <Text style={styles.headerTitle}>{channel.name}</Text>
@@ -91,6 +140,7 @@ export default function PlayerScreen() {
                 contentFit="contain"
                 nativeControls={false}
                 allowsPictureInPicture={false}
+                surfaceType="textureView"
               />
               {visual.loading && (
                 <View style={styles.videoLoading}>
@@ -132,9 +182,11 @@ export default function PlayerScreen() {
                 {program?.title ?? channel.name}
               </Text>
               <Text style={styles.freq} numberOfLines={1}>
-                {program
-                  ? `${channel.name} · ${kstTime(program.starts_at)} ~ ${kstTime(program.ends_at)}`
-                  : frequencyLabel(channel)}
+                {adPlaying
+                  ? AD_NOTICE
+                  : program
+                    ? `${channel.name} · ${kstTime(program.starts_at)} ~ ${kstTime(program.ends_at)}`
+                    : frequencyLabel(channel)}
               </Text>
             </View>
             {visual.available && (
@@ -199,6 +251,131 @@ export default function PlayerScreen() {
         </View>
       </View>
     </LinearGradient>
+  );
+}
+
+const OVERLAY_MS = 3000;
+
+/** 가로 전체화면: 검은 배경 위에 이미지·영상. 누르면 제목·이전/재생/다음이 3초 동안 보인다 */
+function FullscreenPlayer({
+  title,
+  subtitle,
+  isPlaying,
+  isBuffering,
+  onToggle,
+  visual,
+  songsChannel,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  isPlaying: boolean;
+  isBuffering: boolean;
+  onToggle: () => void;
+  /** 보이는 라디오가 있는 채널이면 우측 상단에 켜기/끄기 버튼 */
+  visual: { on: boolean; toggle: () => void } | null;
+  /** 선곡 정보가 있는 채널이면 우측 하단에 최근 선곡을 작게 */
+  songsChannel: Channel | null;
+  children: React.ReactNode;
+}) {
+  const [overlay, setOverlay] = useState(true);
+  // 가로일 때 내비게이션 바·카메라 구멍 쪽 여백 (갤럭시는 오른쪽에 내비게이션 버튼이 온다)
+  const insets = useSafeAreaInsets();
+  const left = 32 + insets.left;
+  // 오른쪽(보이는 라디오 버튼·선곡표)은 내비게이션 바와 너무 붙지 않게 조금 더 띄운다
+  const right = 48 + insets.right;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showOverlay = useCallback(() => {
+    setOverlay(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOverlay(false), OVERLAY_MS);
+  }, []);
+  useEffect(() => {
+    showOverlay();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [showOverlay]);
+
+  return (
+    <View style={styles.full}>
+      <StatusBar hidden />
+      <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+        {children}
+      </View>
+      {/* 영상(네이티브 뷰) 위에 투명한 터치 층을 따로 둬서 누르는 순간 바로 조작 버튼을 보이거나 숨긴다.
+          영상을 Pressable 로 감싸면 터치가 영상 뷰를 거쳐 늦게 반응했다 */}
+      <Pressable style={StyleSheet.absoluteFill} onPressIn={() => (overlay ? setOverlay(false) : showOverlay())} />
+      {songsChannel && <MiniSongs channel={songsChannel} style={{ right, bottom: 24 }} />}
+      {overlay && (
+        <>
+          <LinearGradient
+            colors={['rgba(0,0,0,0.7)', 'transparent']}
+            style={[styles.fullTop, { paddingLeft: left, paddingRight: right + 170 }]}
+            pointerEvents="none"
+          >
+            <Text style={styles.fullTitle} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={styles.fullSub} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </LinearGradient>
+          {visual && (
+            <Pressable
+              onPress={() => (visual.toggle(), showOverlay())}
+              style={[styles.visualButton, styles.fullVisual, { right }, visual.on && styles.visualButtonOn]}
+              accessibilityLabel={visual.on ? '라디오로 듣기' : '보이는 라디오로 보기'}
+            >
+              <Ionicons name={visual.on ? 'radio-outline' : 'videocam-outline'} size={16} color="#FFFFFF" />
+              <Text style={styles.visualButtonText}>{visual.on ? '라디오로 듣기' : '보이는 라디오'}</Text>
+            </Pressable>
+          )}
+          <View style={styles.fullControls}>
+            <Pressable hitSlop={12} onPress={() => (playPrev(true), showOverlay())}>
+              <Ionicons name="play-skip-back" size={26} color="#FFFFFF" />
+            </Pressable>
+            <Pressable onPress={() => (onToggle(), showOverlay())} style={styles.playButton}>
+              {isBuffering ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Ionicons name={isPlaying ? 'pause' : 'play'} size={30} color="#FFFFFF" />
+              )}
+            </Pressable>
+            <Pressable hitSlop={12} onPress={() => (playNext(true), showOverlay())}>
+              <Ionicons name="play-skip-forward" size={26} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+const MINI_SONGS = 3;
+
+/** 가로 전체화면 우측 하단의 작은 반투명 선곡표 (최근 곡 몇 개, 터치는 통과) */
+function MiniSongs({ channel, style }: { channel: Channel; style: { right: number; bottom: number } }) {
+  const today = kstDate();
+  const { data } = useApi<Song[]>(`songs:${channel.id}:${today}`, () => getSongs(channel.id, today), {
+    ttlMs: 30_000,
+    refreshMs: 60_000,
+  });
+  const songs = (data ?? []).slice(0, MINI_SONGS);
+  if (songs.length === 0) return null;
+  return (
+    <View style={[styles.miniSongs, style]} pointerEvents="none">
+      <Text style={styles.miniSongsTitle}>선곡표</Text>
+      {songs.map((song, i) => (
+        <View key={`${song.played_at}-${song.title}`} style={styles.miniSongRow}>
+          <Text style={styles.miniSongTime}>{kstTime(song.played_at)}</Text>
+          <Text style={[styles.miniSongText, i === 0 && { color: '#FFFFFF' }]} numberOfLines={1}>
+            {song.title}
+            {song.artist ? ` - ${song.artist}` : ''}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -278,6 +455,42 @@ function SongList({ channel }: { channel: Channel }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  full: { flex: 1, backgroundColor: '#000000' },
+  fullTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+  miniSongs: {
+    position: 'absolute',
+    width: 180,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  miniSongsTitle: { color: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: '700', marginBottom: 2 },
+  miniSongRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 1 },
+  miniSongTime: { width: 30, color: 'rgba(255,255,255,0.5)', fontSize: 10, fontVariant: ['tabular-nums'] },
+  miniSongText: { flex: 1, color: 'rgba(255,255,255,0.75)', fontSize: 11 },
+  fullVisual: { position: 'absolute', top: 20, right: 32, backgroundColor: 'rgba(0,0,0,0.5)' },
+  fullTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  fullSub: { color: 'rgba(255,255,255,0.75)', fontSize: 13, marginTop: 4 },
+  fullControls: {
+    position: 'absolute',
+    bottom: 24,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 44,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: 48,
+    paddingHorizontal: 28,
+    paddingVertical: 10,
+  },
   center: { alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 56 },
   headerButton: {
