@@ -60,6 +60,33 @@ export const MUSIC_CHANNELS: Channel[] = DEFS.map(([seq, port, img, name, shortN
   resolver: { type: 'url', url: `http://live01.inlive.co.kr:${port}/`, format: 'progressive' },
 }));
 
+/**
+ * 어드민 '뮤직 채널' 탭에서 끈 인스테이션 채널(MHz-BE GET /music/settings — src/api/musicLive.ts 가 넣는다).
+ * 아직 못 받았으면 빈 집합 → 전부 보인다.
+ */
+const useHiddenInstation = create<{ ids: Set<string> }>(() => ({ ids: new Set() }));
+
+export function setHiddenInstation(ids: string[]) {
+  const prev = useHiddenInstation.getState().ids;
+  if (prev.size === ids.length && ids.every((id) => prev.has(id))) return;
+  useHiddenInstation.setState({ ids: new Set(ids) });
+}
+
+export function isInstationHidden(id: string): boolean {
+  return useHiddenInstation.getState().ids.has(id);
+}
+
+/** 앱에 보여 줄 인스테이션 채널(어드민에서 끈 채널 제외) */
+export function visibleInstation(): Channel[] {
+  const hidden = useHiddenInstation.getState().ids;
+  return hidden.size ? MUSIC_CHANNELS.filter((c) => !hidden.has(c.id)) : MUSIC_CHANNELS;
+}
+
+/** 숨김 목록이 바뀌면 다시 그리게 하는 구독용 */
+export function useHiddenInstationVersion(): Set<string> {
+  return useHiddenInstation((s) => s.ids);
+}
+
 const CATEGORY_BY_ID = new Map(DEFS.map(([seq, , , , , category]) => [`inlive-${seq}`, category]));
 
 export function musicCategory(id: string): MusicCategory | undefined {

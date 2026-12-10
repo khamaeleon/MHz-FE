@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo } from 'react';
@@ -58,9 +58,10 @@ export const ChannelCard = memo(function ChannelCard({
         )}
 
         <Pressable hitSlop={10} onPress={() => toggleFavorite(channel.id)} style={styles.star}>
-          <Ionicons
-            name={isFavorite ? 'star' : 'star-outline'}
-            size={13}
+          {/* Ionicons 의 빈 별은 선이 가늘어서 테두리가 두꺼운 Material 아이콘을 쓴다 */}
+          <MaterialIcons
+            name={isFavorite ? 'star' : 'star-border'}
+            size={17}
             color={isFavorite ? colors.primary : '#FFFFFF'}
           />
         </Pressable>

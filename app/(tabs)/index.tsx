@@ -29,6 +29,7 @@ import {
   MUSIC_SUBCATEGORIES,
   musicRows,
   radioRows,
+  aiRows,
   type Group,
   type MusicCategoryId,
   type Row,
@@ -39,7 +40,7 @@ import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { YoutubeCard } from '../../src/components/YoutubeCard';
 import { isChannelActive, useActiveChannels } from '../../src/data/activeChannels';
 import { CATEGORIES, getChannel } from '../../src/data/channels';
-import { useLiveRooms } from '../../src/data/musicChannels';
+import { useHiddenInstationVersion, useLiveRooms } from '../../src/data/musicChannels';
 import { usePlayerStore } from '../../src/store/player';
 import { usePrefs } from '../../src/store/prefs';
 import { colors, radius } from '../../src/theme';
@@ -105,7 +106,6 @@ const EXIT_BACK_MS = 2000;
  * 목록은 줄(Row) 단위(src/components/channelRows.ts) — 뮤직의 구역 제목이 한 줄을 다 쓰게.
  */
 export default function LiveScreen() {
-  const favorites = usePrefs((s) => s.favorites);
   const lastId = usePrefs((s) => s.recentChannels[0]);
   const currentId = usePlayerStore((s) => s.currentId);
   // 처음엔 지금 듣는 채널 쪽(뮤직 채널을 듣다가 앱을 열면 뮤직)
@@ -117,12 +117,14 @@ export default function LiveScreen() {
   const tick = useNowTick();
   const bottomSpace = useBottomBarSpace();
 
-  // 뮤직 데이터는 뮤직을 보고 있을 때만 받는다
+  // 뮤직·AI음원모음 데이터는 그 대카테고리를 보고 있을 때만 받는다
   const isMusic = group === 'music';
+  const isAi = group === 'ai';
   const liveRooms = useLiveRooms();
   const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic);
   const songs = useInstationSongs(isMusic);
-  const youtube = useYoutubeItems(isMusic);
+  const hiddenInstation = useHiddenInstationVersion(); // 어드민에서 끈 인스테이션이 바뀌면 다시 그린다
+  const youtube = useYoutubeItems(isAi);
 
   // 하단 탭바로 다른 탭에서 LIVE 로 옮겨 왔을 때만 광고를 새로 받는다(플레이어·검색에서 돌아올 때는 그대로).
   // 처음 들어올 때는 칸이 알아서 받는다. 실제 요청은 화면 전환이 끝난 뒤 칸마다 나눠서 한다(refreshNativeAds)
@@ -165,14 +167,14 @@ export default function LiveScreen() {
     setMusicCategoryId('live');
     setLiveTag(null);
   }, []);
-  const showAllYoutube = useCallback(() => setMusicCategoryId('youtube'), []);
   const youtubeItems = youtube.data ?? EMPTY_YOUTUBE;
   const reloadYoutube = youtube.reload;
   const rows = useMemo(
     () =>
-      isMusic
+      isAi
+        ? aiRows({ youtube: youtubeItems, loading: youtube.loading, error: youtube.error, reload: reloadYoutube })
+        : isMusic
         ? musicRows({
-            favorites,
             categoryId: musicCategoryId,
             liveTag,
             live: liveRooms,
@@ -180,15 +182,11 @@ export default function LiveScreen() {
             reloadLive,
             showAllLive,
             songs,
-            youtube: youtubeItems,
-            youtubeError: youtube.error,
-            reloadYoutube,
-            showAllYoutube,
           })
-        : radioRows({ channels: all, favorites, categoryId, live }),
+        : radioRows({ channels: all, categoryId, live }),
     // reloadYoutube 는 매번 새 함수라 넣지 않는다(목록이 계속 다시 만들어지지 않게)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isMusic, favorites, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, all, categoryId, live, youtubeItems, youtube.error, showAllYoutube],
+    [isAi, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error],
   );
   const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 
@@ -224,12 +222,12 @@ export default function LiveScreen() {
               />
             )}
           </>
-        ) : (
+        ) : isAi ? null : (
           <Chips items={CATEGORIES} value={categoryId} onChange={setCategoryId} />
         )}
       </View>
     ),
-    [group, isMusic, musicCategoryId, tags, liveTag, categoryId],
+    [group, isMusic, isAi, musicCategoryId, tags, liveTag, categoryId],
   );
 
   // 아래 값들은 바뀔 때만 새로 만든다. 매번 새로 만들면 목록이 카드 전체를 다시 그려서 터치가 늦어진다
@@ -305,7 +303,9 @@ export default function LiveScreen() {
           scrollEventThrottle={32}
           keyExtractor={(item) => item.key}
           ListHeaderComponent={header}
-          ListFooterComponent={isMusic ? <Text style={styles.credit}>음악 제공: 인라이브 · YouTube</Text> : undefined}
+          ListFooterComponent={
+            isMusic ? <Text style={styles.credit}>음악 제공: 인라이브</Text> : isAi ? <Text style={styles.credit}>YouTube 공식 플레이어로 재생</Text> : undefined
+          }
           // 스크롤하면 탭바 위에 작은 재생 바가 뜨므로 그만큼 더 띄운다
           contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + MINI_SPACE }]}
           renderItem={renderItem}

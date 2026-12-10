@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 
 /**
- * 앱 로고 (M6Hz: 막대 M + 작은 6 + Hz). 앱 아이콘과 같은 원본에서 떼어 낸 이미지(assets/logo.png)를 쓴다.
+ * 앱 로고 (MHz: 막대 M + Hz). 앱 아이콘과 같은 원본에서 떼어 낸 이미지(assets/logo.png)를 쓴다.
  * 로고를 바꿀 때는 scripts/make-app-icons.py 로 아이콘과 함께 다시 만든다.
  */
 const LOGO = require('../../assets/logo.png');
-const RATIO = 350 / 132; // assets/logo.png 가로/세로
+const RATIO = 383 / 132; // assets/logo.png 가로/세로 (scripts/make-app-icons.py 가 만든 크기)
 
 export function BrandLogo({ height = 22 }: { height?: number }) {
   return (

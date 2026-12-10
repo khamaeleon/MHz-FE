@@ -4,7 +4,7 @@ import { Alert, Platform } from 'react-native';
 import { currentAudioAd, playPrerollAudioAd, prerollAllowed, stopAudioAd } from '../ads/audioAd';
 import { activeChannels } from '../data/activeChannels';
 import { getChannel } from '../data/channels';
-import { isLiveChannelId, isMusicChannelId, liveChannels, MUSIC_CHANNELS } from '../data/musicChannels';
+import { isLiveChannelId, isMusicChannelId, liveChannels, visibleInstation } from '../data/musicChannels';
 import { usePlayerStore } from '../store/player';
 import { usePrefs } from '../store/prefs';
 import { isStreamActive, pauseStream, playStream, setStreamVolume, stopStream } from './engine';
@@ -148,8 +148,8 @@ function step(delta: number, fromUser: boolean) {
   const { currentId } = usePlayerStore.getState();
   // 인스테이션은 인스테이션끼리, 인라이브 라이브 방송은 지금 방송 중인 라이브끼리, 아니면 라디오 채널끼리.
   // 라디오는 어드민에서 끈 채널을 건너뛴다. 지금 채널이 꺼졌거나 끝난 방송이면 목록 처음부터
-  const list = isMusicChannelId(currentId)
-    ? MUSIC_CHANNELS
+  const list = isMusicChannelId(currentId) && visibleInstation().length > 0
+    ? visibleInstation()
     : isLiveChannelId(currentId) && liveChannels().length > 0
       ? liveChannels()
       : activeChannels();

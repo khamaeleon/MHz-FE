@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
@@ -132,7 +132,7 @@ export default function PlayerScreen() {
           </Pressable>
           <Text style={styles.headerTitle}>{channel.name}</Text>
           <Pressable hitSlop={10} onPress={() => toggleFavorite(channel.id)} style={styles.headerButton}>
-            <Ionicons name={isFavorite ? 'star' : 'star-outline'} size={18} color="#FFFFFF" />
+            <MaterialIcons name={isFavorite ? 'star' : 'star-border'} size={22} color="#FFFFFF" />
           </Pressable>
         </View>
 

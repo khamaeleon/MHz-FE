@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import { setLiveRooms, type LiveRoom } from '../data/musicChannels';
+import { setHiddenInstation, setLiveRooms, type LiveRoom } from '../data/musicChannels';
 import { usePlayerStore } from '../store/player';
 import { apiGet, isApiConfigured } from './client';
 
@@ -13,6 +13,8 @@ import { apiGet, isApiConfigured } from './client';
 const REFRESH_MS = 60_000;
 
 export const getInliveLive = () => apiGet<{ rooms: LiveRoom[] }>('/music/inlive/live');
+/** 어드민 '뮤직 채널' 탭에서 끈 인스테이션 (라이브 방송국 숨김은 서버가 목록에서 이미 뺀다) */
+export const getMusicSettings = () => apiGet<{ hidden_instation: string[] }>('/music/settings');
 
 export type LiveLoadState = 'idle' | 'loading' | 'ok' | 'error';
 
@@ -26,6 +28,10 @@ export function useInliveLiveRefresh(enabled = true): { state: LiveLoadState; re
       if (!isApiConfigured || !enabled) return;
       let alive = true;
       const load = async () => {
+        // 숨긴 인스테이션은 따로 받는다(실패해도 라이브 목록에는 영향 없음 — 지난 값 유지)
+        getMusicSettings()
+          .then((s) => alive && setHiddenInstation(Array.isArray(s.hidden_instation) ? s.hidden_instation : []))
+          .catch(() => undefined);
         try {
           const { rooms } = await getInliveLive();
           if (!alive) return;
