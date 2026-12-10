@@ -22,10 +22,12 @@ import {
   type ScheduleSlot,
   type Song,
 } from '../src/api/client';
+import { useMusicStatus } from '../src/api/musicNow';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { Equalizer } from '../src/components/Equalizer';
 import { AD_NOTICE } from '../src/components/LiveHero';
 import { frequencyLabel, getChannel, hasProgramData, type Channel } from '../src/data/channels';
+import { isLiveChannelId } from '../src/data/musicChannels';
 import { playNext, playPrev, togglePlay } from '../src/player/controller';
 import { usePlaybackStatus } from '../src/player/usePlaybackStatus';
 import { useVisualRadio } from '../src/player/useVisualRadio';
@@ -69,6 +71,9 @@ export default function PlayerScreen() {
     refreshMs: 60_000,
   });
   const program = now.data?.current;
+  // 뮤직 채널(인라이브): 지금 곡을 서버 상태 페이지에서 받는다(편성·선곡표 없음)
+  const isMusic = channel?.broadcaster === 'inlive';
+  const music = useMusicStatus(channel);
   const latestSong = now.data?.latest_song;
   const [tab, setTab] = useState<Tab>('next');
   const insets = useSafeAreaInsets();
@@ -204,7 +209,12 @@ export default function PlayerScreen() {
           <View style={styles.songBox}>
             <Ionicons name="musical-notes-outline" size={18} color={colors.textSecondary} />
             <Text style={styles.songText} numberOfLines={1}>
-              {error ?? (latestSong ? `${latestSong.title}${latestSong.artist ? ` - ${latestSong.artist}` : ''}` : '선곡 정보가 없어요')}
+              {error ??
+                (isMusic
+                  ? (music?.song ?? channel.subtitle ?? '곡 정보를 불러오는 중이에요')
+                  : latestSong
+                    ? `${latestSong.title}${latestSong.artist ? ` - ${latestSong.artist}` : ''}`
+                    : '선곡 정보가 없어요')}
             </Text>
           </View>
 
@@ -224,30 +234,40 @@ export default function PlayerScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.tabs}>
-            {(
-              [
-                ['next', '이어지는 편성'],
-                ['songs', '선곡표'],
-              ] as const
-            ).map(([key, label]) => (
-              <Pressable key={key} onPress={() => setTab(key)} style={[styles.tab, tab === key && styles.tabActive]}>
-                <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>{label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          {isMusic ? (
+            <Text style={styles.musicCredit}>
+              {isLiveChannelId(channel.id)
+                ? '인라이브 회원이 진행하는 라이브 방송이에요.'
+                : '인라이브 인스테이션에서 24시간 방송하는 채널이에요.'}
+            </Text>
+          ) : (
+            <>
+              <View style={styles.tabs}>
+                {(
+                  [
+                    ['next', '이어지는 편성'],
+                    ['songs', '선곡표'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Pressable key={key} onPress={() => setTab(key)} style={[styles.tab, tab === key && styles.tabActive]}>
+                    <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
 
-          <ScrollView style={styles.tabScroll} contentContainerStyle={styles.tabBody}>
-            {!isApiConfigured ? (
-              <Text style={styles.placeholder}>편성 서버가 연결되면 표시돼요.</Text>
-            ) : !hasProgramData(channel) ? (
-              <Text style={styles.placeholder}>이 채널은 편성·선곡 정보를 아직 제공하지 않아요.</Text>
-            ) : tab === 'next' ? (
-              <UpNext channel={channel} />
-            ) : (
-              <SongList channel={channel} />
-            )}
-          </ScrollView>
+              <ScrollView style={styles.tabScroll} contentContainerStyle={styles.tabBody}>
+                {!isApiConfigured ? (
+                  <Text style={styles.placeholder}>편성 서버가 연결되면 표시돼요.</Text>
+                ) : !hasProgramData(channel) ? (
+                  <Text style={styles.placeholder}>이 채널은 편성·선곡 정보를 아직 제공하지 않아요.</Text>
+                ) : tab === 'next' ? (
+                  <UpNext channel={channel} />
+                ) : (
+                  <SongList channel={channel} />
+                )}
+              </ScrollView>
+            </>
+          )}
         </View>
       </View>
     </LinearGradient>
@@ -454,6 +474,7 @@ function SongList({ channel }: { channel: Channel }) {
 }
 
 const styles = StyleSheet.create({
+  musicCredit: { color: colors.textSecondary, fontSize: 12, textAlign: 'center', marginTop: 24 },
   screen: { flex: 1, backgroundColor: colors.bg },
   full: { flex: 1, backgroundColor: '#000000' },
   fullTop: {

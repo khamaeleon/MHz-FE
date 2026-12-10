@@ -1,4 +1,5 @@
 import type { Channel } from '../data/channels';
+import { parsePls } from '../music/shoutcast';
 
 /**
  * 방송사 API에서 일시적으로만 유효한 HLS(m3u8) URL을 받아온다.
@@ -92,6 +93,13 @@ async function resolveCpbc(): Promise<string> {
   return url.replace(/^http:\/\//, 'https://');
 }
 
+async function resolvePls(url: string): Promise<string> {
+  const res = await fetchWithTimeout(url);
+  const stream = parsePls(await res.text());
+  if (!stream) throw new StreamError('방송이 끝났거나 주소를 찾지 못했어요');
+  return stream;
+}
+
 export async function getStreamUrl(channel: Channel): Promise<string> {
   const r = channel.resolver;
   switch (r.type) {
@@ -103,6 +111,8 @@ export async function getStreamUrl(channel: Channel): Promise<string> {
       return resolveSbs(r.path);
     case 'cpbc':
       return resolveCpbc();
+    case 'pls':
+      return resolvePls(r.url);
     case 'url':
       return r.url;
   }

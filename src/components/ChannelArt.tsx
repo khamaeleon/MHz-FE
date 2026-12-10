@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -9,6 +10,7 @@ import { BROADCASTER_LABEL, frequencyShort } from '../data/channels';
  * - 기본: 방송사 · 짧은 이름 · 주파수
  * - compact: 짧은 이름만 작게 (썸네일 로딩 자리 등)
  * - tile: 편성 탭 채널 아이콘처럼 작은 정사각형에 짧은 이름 + 아래 주파수(인터넷 전용은 '인터넷')
+ * 채널 이미지(cover, 뮤직 채널)가 있으면 모양과 상관없이 그 이미지를 채운다(로딩 중·실패 시 그라데이션).
  */
 export function ChannelArt({
   channel,
@@ -23,6 +25,21 @@ export function ChannelArt({
   compact?: boolean;
   tile?: boolean;
 }) {
+  if (channel.cover) {
+    return (
+      <View style={[{ overflow: 'hidden' }, size ? { width: size, height: size } : null, style]}>
+        <LinearGradient colors={channel.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <Image
+          source={channel.cover}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={150}
+          cachePolicy="memory-disk"
+          recyclingKey={channel.id}
+        />
+      </View>
+    );
+  }
   if (tile) {
     return (
       <View style={[{ overflow: 'hidden' }, size ? { width: size, height: size } : null, style]}>

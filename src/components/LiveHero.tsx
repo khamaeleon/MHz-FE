@@ -14,13 +14,15 @@ import { ChannelArt } from './ChannelArt';
 import { Equalizer } from './Equalizer';
 
 /**
- * LIVE 탭 상단 플레이어 (하단 미니 플레이어를 대신한다).
+ * LIVE 탭 상단 플레이어 (하단 미니 플레이어를 대신한다). 라디오·뮤직 어느 쪽이든 지금 듣는 채널을 보여 준다.
  * - LiveHero: 맨 위 기본 상태. 방송 이미지 + 아래에 붙은 재생 바(재생·이전·다음·플레이어 열기, 남은 시간)
  * - LiveHeroCompact: 스크롤하면 상단에 고정되는 작은 바
  * 보여 주는 채널은 재생 중 → 마지막에 들은 → 첫 채널 (재생 전이면 일시정지 상태로 보인다).
  */
 
 type Props = { channel: Channel; live: ChannelLive | undefined; tick: number };
+/** 뮤직 채널의 지금 곡(인스테이션)·방 제목(라이브). 있으면 선곡 자리에 보여 준다 */
+type MusicLine = { musicLine?: string | null };
 
 function useHeroControls(channel: Channel) {
   const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
@@ -90,7 +92,7 @@ function IconButton({
   );
 }
 
-export function LiveHero({ channel, live, tick }: Props) {
+export function LiveHero({ channel, live, tick, musicLine }: Props & MusicLine) {
   const now = live?.now ?? null;
   const song = live?.latest_song ?? null;
   const { adPlaying, playing, toggle, open } = useHeroControls(channel);
@@ -130,7 +132,11 @@ export function LiveHero({ channel, live, tick }: Props) {
           <Text style={styles.title} numberOfLines={1}>
             {now?.title ?? channel.name}
           </Text>
-          {song ? (
+          {musicLine ? (
+            <Text style={styles.song} numberOfLines={1}>
+              ♪ {musicLine}
+            </Text>
+          ) : song ? (
             <Text style={styles.song} numberOfLines={1}>
               ♪ {song.title}
               {song.artist ? ` - ${song.artist}` : ''}

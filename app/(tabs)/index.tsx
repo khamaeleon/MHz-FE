@@ -17,79 +17,53 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useChannelsLive, useNowTick } from '../../src/api/client';
+import { useInliveLiveRefresh } from '../../src/api/musicLive';
+import { useInstationSongs, useMusicStatus } from '../../src/api/musicNow';
 import { AdSlot, refreshLiveAds } from '../../src/components/AdSlot';
 import { consumeLiveTabEntry, useBottomBarSpace } from '../../src/components/BottomBar';
 import { ChannelCard } from '../../src/components/ChannelCard';
+import {
+  GROUPS,
+  liveTags,
+  MUSIC_SUBCATEGORIES,
+  musicRows,
+  radioRows,
+  type Group,
+  type MusicCategoryId,
+  type Row,
+} from '../../src/components/channelRows';
 import { LiveHero, LiveHeroCompact } from '../../src/components/LiveHero';
 import { BrandLogo } from '../../src/components/Logo';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { isChannelActive, useActiveChannels } from '../../src/data/activeChannels';
-import { CATEGORIES, getChannel, type Channel } from '../../src/data/channels';
+import { CATEGORIES, getChannel } from '../../src/data/channels';
+import { useLiveRooms } from '../../src/data/musicChannels';
 import { usePlayerStore } from '../../src/store/player';
 import { usePrefs } from '../../src/store/prefs';
 import { colors, radius } from '../../src/theme';
 
-/**
- * 분류에 맞는 채널을 즐겨찾기 먼저, 나머지는 원래 순서로.
- * 재생·선택에 따라 순서가 바뀌지 않게 재생 중인 채널도 목록에 그대로 둔다(카드에 테두리·ON AIR 로 표시).
- */
-function orderChannels(all: Channel[], favorites: string[], categoryId: string): Channel[] {
-  const allowed = CATEGORIES.find((c) => c.id === categoryId)?.broadcasters ?? null;
-  const rank = (c: Channel) => (favorites.includes(c.id) ? 0 : 1);
-  return all.filter((c) => !allowed || allowed.includes(c.broadcaster)).sort((a, b) => rank(a) - rank(b));
-}
-
-/**
- * 광고 위치. '전체'는 채널 8개마다 1개씩 최대 3개(30채널 기준 8·16·24번째 뒤),
- * 다른 분류는 목록 가운데쯤(최대 8번째 뒤)에 1개만.
- */
-const AD_EVERY = 8;
-const AD_MAX = 3;
-
-function adPositions(count: number, categoryId: string): number[] {
-  if (count === 0) return [];
-  if (categoryId !== 'all') return [Math.min(AD_EVERY, Math.ceil(count / 2))];
-  const at: number[] = [];
-  for (let i = AD_EVERY; i < count && at.length < AD_MAX; i += AD_EVERY) at.push(i);
-  return at;
-}
-
-type GridItem =
-  | { kind: 'channel'; key: string; channel: Channel }
-  | { kind: 'ad'; key: string; slot: number }
-  | { kind: 'spacer'; key: string };
-
-/** 정해진 위치(채널 n개 뒤)에 광고 칸을 끼우고, 홀수면 마지막 칸이 한 줄을 다 차지하지 않게 빈 칸을 붙인다 */
-function buildGrid(channels: Channel[], categoryId: string): GridItem[] {
-  const items: GridItem[] = [];
-  const ads = adPositions(channels.length, categoryId);
-  channels.forEach((channel, i) => {
-    items.push({ kind: 'channel', key: channel.id, channel });
-    const n = ads.indexOf(i + 1);
-    // 칸 번호(slot)는 1부터. 받아 둔 광고를 칸 번호로 다시 쓰므로 분류를 바꿔도 1번 칸 광고는 그대로다
-    if (n >= 0) items.push({ kind: 'ad', key: `ad-${n + 1}`, slot: n + 1 });
-  });
-  if (items.length % 2) items.push({ kind: 'spacer', key: 'spacer' });
-  return items;
-}
-
-function CategoryChips({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+function Chips<T extends string>({
+  items,
+  value,
+  onChange,
+  small = false,
+}: {
+  items: { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  small?: boolean;
+}) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.chipsScroll}
-      contentContainerStyle={styles.chips}
-    >
-      {CATEGORIES.map((cat) => {
-        const selected = cat.id === value;
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
+      {items.map((it) => {
+        const selected = it.id === value;
         return (
           <Pressable
-            key={cat.id}
-            onPress={() => onChange(cat.id)}
-            style={[styles.chip, selected && styles.chipSelected]}
+            key={it.id}
+            onPress={() => onChange(it.id)}
+            style={[styles.chip, small && styles.chipSmall, selected && (small ? styles.chipSmallSelected : styles.chipSelected)]}
           >
-            <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{cat.label}</Text>
+            <Text style={[styles.chipText, small && styles.chipTextSmall, selected && styles.chipTextSelected]}>{it.label}</Text>
           </Pressable>
         );
       })}
@@ -97,22 +71,53 @@ function CategoryChips({ value, onChange }: { value: string; onChange: (id: stri
   );
 }
 
-/**
- * LIVE 탭: 상단 플레이어 카드(방송 이미지 + 재생 바) + 분류 칩 + 방송 이미지 카드 그리드.
- * 카드가 화면 위로 스크롤되어 사라지면 작은 재생 바와 분류 칩이 상단에 고정된다.
- * 이 탭에서는 하단 미니 플레이어를 숨긴다(BottomBar).
- */
+/** 대카테고리: 라디오 | 뮤직 (밑줄 탭 모양 — 아래 분류 칩과 구분되게) */
+function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => void }) {
+  return (
+    <View style={styles.groups}>
+      {GROUPS.map((g) => {
+        const selected = g.id === value;
+        return (
+          <Pressable key={g.id} onPress={() => onChange(g.id)} style={[styles.group, selected && styles.groupSelected]}>
+            <Text style={[styles.groupText, selected && styles.groupTextSelected]}>{g.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** 탭바 위 작은 재생 바(LiveHeroCompact 높이 약 52 + 간격)만큼 목록 아래를 더 띄운다 */
+const MINI_SPACE = 64;
+
 /** 뒤로 버튼을 두 번 눌러 종료할 때 두 번째 누름까지 허용하는 시간 */
 const EXIT_BACK_MS = 2000;
 
+/**
+ * LIVE 탭: 상단 플레이어 카드(지금 듣는 채널 — 라디오·뮤직 모두) + 대카테고리(라디오 | 뮤직) + 분류 칩 + 카드 목록.
+ * - 라디오: 방송사 분류 칩, 방송 이미지 카드(편성 정보는 GET /channels)
+ * - 뮤직: 인라이브 인스테이션(24시간, src/data/musicChannels.ts) + 인라이브 회원 라이브 방송(MHz-BE /music/inlive/live)
+ * 카드가 화면 위로 스크롤되어 사라지면 대카테고리·분류 칩은 상단에 고정되고, 작은 재생 바는 탭바 바로 위에 뜬다.
+ * 목록은 줄(Row) 단위(src/components/channelRows.ts) — 뮤직의 구역 제목이 한 줄을 다 쓰게.
+ */
 export default function LiveScreen() {
   const favorites = usePrefs((s) => s.favorites);
   const lastId = usePrefs((s) => s.recentChannels[0]);
   const currentId = usePlayerStore((s) => s.currentId);
+  // 처음엔 지금 듣는 채널 쪽(뮤직 채널을 듣다가 앱을 열면 뮤직)
+  const [group, setGroup] = useState<Group>(() => (currentId?.startsWith('inlive-') ? 'music' : 'radio'));
   const [categoryId, setCategoryId] = useState('all');
+  const [musicCategoryId, setMusicCategoryId] = useState<MusicCategoryId>('all');
+  const [liveTag, setLiveTag] = useState<string | null>(null);
   const live = useChannelsLive();
   const tick = useNowTick();
   const bottomSpace = useBottomBarSpace();
+
+  // 뮤직 데이터는 뮤직을 보고 있을 때만 받는다
+  const isMusic = group === 'music';
+  const liveRooms = useLiveRooms();
+  const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic);
+  const songs = useInstationSongs(isMusic);
 
   // 하단 탭바로 다른 탭에서 LIVE 로 옮겨 왔을 때만 광고를 새로 받는다(플레이어·검색에서 돌아올 때는 그대로).
   // 처음 들어올 때는 칸이 알아서 받는다. 실제 요청은 화면 전환이 끝난 뒤 칸마다 나눠서 한다(refreshNativeAds)
@@ -144,12 +149,34 @@ export default function LiveScreen() {
   );
 
   const all = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
-  // 큰 카드: 재생 중 채널 → 마지막에 들은 채널 → 첫 채널
+  // 큰 카드: 재생 중 채널(라디오·뮤직) → 마지막에 들은 채널 → 첫 라디오 채널
   const hero = getChannel(currentId) ?? (lastId && isChannelActive(lastId) ? getChannel(lastId) : undefined) ?? all[0];
-  const channels = useMemo(() => orderChannels(all, favorites, categoryId), [all, favorites, categoryId]);
-  const grid = useMemo(() => buildGrid(channels, categoryId), [channels, categoryId]);
-
   const heroLive = live.get(hero.id);
+  // 뮤직 채널이면 지금 곡(인스테이션) 또는 방 제목(라이브)을 큰 카드에
+  const heroMusic = useMusicStatus(hero);
+  const heroLine = hero.broadcaster === 'inlive' ? (heroMusic?.song ?? hero.subtitle ?? null) : null;
+
+  const showAllLive = useCallback(() => {
+    setMusicCategoryId('live');
+    setLiveTag(null);
+  }, []);
+  const rows = useMemo(
+    () =>
+      isMusic
+        ? musicRows({
+            favorites,
+            categoryId: musicCategoryId,
+            liveTag,
+            live: liveRooms,
+            liveState,
+            reloadLive,
+            showAllLive,
+            songs,
+          })
+        : radioRows({ channels: all, favorites, categoryId, live }),
+    [isMusic, favorites, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, all, categoryId, live],
+  );
+  const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 
   // 상단 카드의 아래 끝 위치. 스크롤이 여기를 넘으면 작은 고정 바를 보여 준다
   const heroBottom = useRef(0);
@@ -159,29 +186,93 @@ export default function LiveScreen() {
     if (next !== collapsed) setCollapsed(next);
   };
 
+  // 대카테고리 + 분류 칩 (목록 위·스크롤 후 상단 고정 바가 같이 쓴다)
+  const filters = useMemo(
+    () => (
+      <View style={styles.filters}>
+        <GroupTabs value={group} onChange={setGroup} />
+        {isMusic ? (
+          <>
+            <Chips
+              items={MUSIC_SUBCATEGORIES}
+              value={musicCategoryId}
+              onChange={(id) => {
+                setMusicCategoryId(id);
+                setLiveTag(null);
+              }}
+            />
+            {musicCategoryId === 'live' && tags.length > 1 && (
+              <Chips
+                small
+                items={[{ id: '', label: '전체' }, ...tags.map((t) => ({ id: t, label: t }))]}
+                value={liveTag ?? ''}
+                onChange={(id) => setLiveTag(id || null)}
+              />
+            )}
+          </>
+        ) : (
+          <Chips items={CATEGORIES} value={categoryId} onChange={setCategoryId} />
+        )}
+      </View>
+    ),
+    [group, isMusic, musicCategoryId, tags, liveTag, categoryId],
+  );
+
   // 아래 값들은 바뀔 때만 새로 만든다. 매번 새로 만들면 목록이 카드 전체를 다시 그려서 터치가 늦어진다
   const header = useMemo(
     () => (
       <View>
         <View onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-          <LiveHero channel={hero} live={heroLive} tick={tick} />
+          <LiveHero channel={hero} live={heroLive} tick={tick} musicLine={heroLine} />
         </View>
-        <CategoryChips value={categoryId} onChange={setCategoryId} />
+        {filters}
       </View>
     ),
-    [hero, heroLive, tick, categoryId],
+    [hero, heroLive, tick, heroLine, filters],
   );
-  const extraData = useMemo(() => ({ live, tick }), [live, tick]);
   const renderItem = useCallback(
-    ({ item }: { item: GridItem }) =>
-      item.kind === 'channel' ? (
-        <ChannelCard channel={item.channel} now={live.get(item.channel.id)?.now ?? null} tick={tick} />
-      ) : item.kind === 'ad' ? (
-        <AdSlot slot={item.slot} />
-      ) : (
-        <View style={{ flex: 1 }} />
-      ),
-    [live, tick],
+    ({ item }: { item: Row }) => {
+      switch (item.kind) {
+        case 'cells':
+          return (
+            <View style={styles.row}>
+              {item.cells.map((cell) =>
+                cell.kind === 'channel' ? (
+                  <ChannelCard key={cell.key} channel={cell.channel} now={cell.now ?? null} tick={tick} subtitle={cell.subtitle} />
+                ) : (
+                  <AdSlot key={cell.key} slot={cell.slot} />
+                ),
+              )}
+              {item.cells.length === 1 && <View style={{ flex: 1 }} />}
+            </View>
+          );
+        case 'section':
+          return (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{item.title}</Text>
+              {item.note ? <Text style={styles.sectionNote}>{item.note}</Text> : null}
+              <View style={{ flex: 1 }} />
+              {item.action && (
+                <Pressable hitSlop={10} onPress={item.action.onPress}>
+                  <Text style={styles.sectionAction}>{item.action.label} ›</Text>
+                </Pressable>
+              )}
+            </View>
+          );
+        case 'empty':
+          return (
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>{item.text}</Text>
+              {item.onRetry && (
+                <Pressable onPress={item.onRetry} style={styles.retry}>
+                  <Text style={styles.retryText}>다시 시도</Text>
+                </Pressable>
+              )}
+            </View>
+          );
+      }
+    },
+    [tick],
   );
 
   return (
@@ -192,32 +283,36 @@ export default function LiveScreen() {
         actions={[{ icon: 'search', onPress: () => router.push('/search') }]}
       />
       <View style={styles.body}>
-        <FlatList<GridItem>
-          data={grid}
+        <FlatList<Row>
+          data={rows}
           onScroll={onScroll}
           scrollEventThrottle={32}
           keyExtractor={(item) => item.key}
-          numColumns={2}
           ListHeaderComponent={header}
-          columnWrapperStyle={styles.column}
-          contentContainerStyle={[styles.list, { paddingBottom: bottomSpace }]}
-          extraData={extraData}
+          ListFooterComponent={isMusic ? <Text style={styles.credit}>음악 제공: 인라이브</Text> : undefined}
+          // 스크롤하면 탭바 위에 작은 재생 바가 뜨므로 그만큼 더 띄운다
+          contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + MINI_SPACE }]}
           renderItem={renderItem}
+          initialNumToRender={8}
           // Android FlatList 기본값(true)은 화면 밖 칸을 뷰 트리에서 떼어 둔다. 그 사이에 AdMob 네이티브 광고가 연결을
           // 시도하면 라이브러리가 '부모 없음'으로 건너뛰고 다시 안 해서, 화면 아래 광고 칸이 이미지·클릭 없이 제목만 보였다
           removeClippedSubviews={false}
         />
         {collapsed && (
-          <Animated.View
-            entering={FadeIn.duration(150)}
-            exiting={FadeOut.duration(120)}
-            style={styles.sticky}
-          >
-            <LiveHeroCompact channel={hero} live={heroLive} tick={tick} />
-            <View style={styles.stickyChips}>
-              <CategoryChips value={categoryId} onChange={setCategoryId} />
-            </View>
-          </Animated.View>
+          <>
+            {/* 위: 대카테고리·분류 칩 고정 */}
+            <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(120)} style={styles.sticky}>
+              {filters}
+            </Animated.View>
+            {/* 아래: 탭바 바로 위에 작은 재생 바 (엄지가 닿는 자리, 음악 앱처럼) */}
+            <Animated.View
+              entering={FadeIn.duration(150)}
+              exiting={FadeOut.duration(120)}
+              style={[styles.mini, { bottom: bottomSpace - 8 }]}
+            >
+              <LiveHeroCompact channel={hero} live={heroLive} tick={tick} subtitle={heroLine} />
+            </Animated.View>
+          </>
         )}
       </View>
     </SafeAreaView>
@@ -228,7 +323,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
   list: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
-  // 스크롤 후 상단 고정: 작은 재생 바 + 분류 칩 (목록이 비치지 않게 앱 배경색)
+  row: { flexDirection: 'row', gap: 12 },
+  // 스크롤 후 상단 고정: 대카테고리·분류 칩 (목록이 비치지 않게 앱 배경색)
   sticky: {
     position: 'absolute',
     top: 0,
@@ -241,18 +337,43 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  stickyChips: { marginTop: 10 },
-  column: { gap: 12 },
+  mini: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    borderRadius: radius.box,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    // 아래 카드와 구분되게 그림자
+    shadowColor: '#000',
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  filters: { gap: 10 },
+  groups: { flexDirection: 'row', gap: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, marginTop: 8 },
+  group: { paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -StyleSheet.hairlineWidth },
+  groupSelected: { borderBottomColor: colors.text },
+  groupText: { color: colors.textSecondary, fontSize: 17, fontWeight: '700' },
+  groupTextSelected: { color: colors.text },
   // 리스트 여백(16) 안에서 칩이 화면 끝까지 스크롤되도록 좌우로 넓힌다
   chipsScroll: { flexGrow: 0, marginHorizontal: -16 },
   chips: { paddingHorizontal: 16, paddingBottom: 2, gap: 8 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-  },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface },
   chipSelected: { backgroundColor: colors.primary },
+  chipSmall: { paddingHorizontal: 11, paddingVertical: 5, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
+  chipSmallSelected: { borderColor: colors.primary },
   chipText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  chipTextSmall: { fontSize: 12 },
   chipTextSelected: { color: colors.text },
+  section: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 },
+  sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  sectionNote: { color: colors.textSecondary, fontSize: 12 },
+  sectionAction: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+  empty: { alignItems: 'center', paddingVertical: 24, gap: 10 },
+  emptyText: { color: colors.textSecondary, fontSize: 13 },
+  retry: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface },
+  retryText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  credit: { color: colors.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 8 },
 });

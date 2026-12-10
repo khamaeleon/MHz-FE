@@ -4,6 +4,8 @@
  * MHz-BE db/seed.sql 과 같은 값을 유지한다.
  */
 
+import { getLiveChannel, MUSIC_CHANNELS } from './musicChannels';
+
 export type Broadcaster =
   | 'kbs'
   | 'mbc'
@@ -21,7 +23,9 @@ export type Broadcaster =
   | 'ifm'
   | 'obs'
   | 'kookbang'
-  | 'arirang';
+  | 'arirang'
+  /** 뮤직 탭: 인라이브 인스테이션 (src/data/musicChannels.ts) */
+  | 'inlive';
 
 export type Resolver =
   /** 방송사 API로 토큰이 붙은 URL을 받는다 (재생할 때마다 새로 호출) */
@@ -29,6 +33,8 @@ export type Resolver =
   | { type: 'mbc'; channel: string }
   | { type: 'sbs'; path: string }
   | { type: 'cpbc' }
+  /** PLS 재생 목록에서 주소를 받는다(인라이브 회원 라이브 방송 — src/data/musicChannels.ts) */
+  | { type: 'pls'; url: string }
   /** 고정 주소. format 이 없으면 HLS(m3u8) */
   | { type: 'url'; url: string; format?: 'progressive' };
 
@@ -58,6 +64,10 @@ export type Channel = {
   resolver: Resolver;
   /** 보이는 라디오를 지원하면 설정 */
   visual?: VisualResolver;
+  /** 채널 대표 이미지(https). 있으면 채널 아트 대신 보여 준다 (뮤직 채널) */
+  cover?: string;
+  /** 인라이브 라이브 방송의 방 제목 (플레이어·잠금화면 부제) */
+  subtitle?: string;
 };
 
 export const BROADCASTER_LABEL: Record<Broadcaster, string> = {
@@ -78,6 +88,7 @@ export const BROADCASTER_LABEL: Record<Broadcaster, string> = {
   obs: 'OBS',
   kookbang: '국방홍보원',
   arirang: 'ARIRANG',
+  inlive: '인라이브',
 };
 
 /** LIVE 화면 상단 분류 칩 */
@@ -385,13 +396,15 @@ export const CHANNELS: Channel[] = [
   },
 ];
 
+/** 라디오 채널(CHANNELS)·뮤직 채널(MUSIC_CHANNELS)·지금 받아 둔 인라이브 라이브 방송을 함께 찾는다 */
 export function getChannel(id: string | null | undefined): Channel | undefined {
   if (!id) return undefined;
-  return CHANNELS.find((c) => c.id === id);
+  return CHANNELS.find((c) => c.id === id) ?? MUSIC_CHANNELS.find((c) => c.id === id) ?? getLiveChannel(id);
 }
 
 /** "97.3MHz", "AM 972kHz", 인터넷 전용이면 "인터넷 라디오" */
 export function frequencyLabel(channel: Channel): string {
+  if (channel.broadcaster === 'inlive') return '인라이브 뮤직';
   const f = channel.frequency;
   if (!f) return '인터넷 라디오';
   return f.band === 'AM' ? `AM ${f.value}kHz` : `${f.value}MHz`;
@@ -415,5 +428,6 @@ export function hasVisual(channel: Channel): boolean {
 
 /** 재생 엔진에 넘길 스트림 형식 */
 export function streamFormat(channel: Channel): 'hls' | 'progressive' {
+  if (channel.resolver.type === 'pls') return 'progressive';
   return channel.resolver.type === 'url' && channel.resolver.format === 'progressive' ? 'progressive' : 'hls';
 }

@@ -55,7 +55,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "go": "expo start --go"
+    "go": "expo start --go",
+    "test": "node --test tests/"
   },
   "private": true
 }

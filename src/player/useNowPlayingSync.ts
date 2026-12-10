@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { API_URL, isApiConfigured, useChannelsLive } from '../api/client';
+import { useMusicStatus } from '../api/musicNow';
 import { BROADCASTER_LABEL, frequencyLabel, getChannel } from '../data/channels';
 import { usePlayerStore } from '../store/player';
 import { setNowPlaying } from './engine';
@@ -22,10 +23,21 @@ function artworkFor(thumb: string | null | undefined): string | null {
 export function useNowPlayingSync() {
   const currentId = usePlayerStore((s) => s.currentId);
   const live = useChannelsLive();
+  const music = useMusicStatus(getChannel(currentId));
 
   useEffect(() => {
     const channel = getChannel(currentId);
     if (!channel) return;
+    // 뮤직 채널(인라이브): 제목 = 지금 곡, 부제 = 채널 이름, 이미지 = 채널 이미지
+    if (channel.broadcaster === 'inlive') {
+      void setNowPlaying({
+        channelId: channel.id,
+        title: music?.song ?? channel.subtitle ?? channel.name,
+        artist: music?.song || channel.subtitle ? channel.name : frequencyLabel(channel),
+        artworkUrl: channel.cover ?? null,
+      });
+      return;
+    }
     const now = live.get(channel.id)?.now;
     const program = now?.program_title || now?.title || null;
     const freq = frequencyLabel(channel);
@@ -35,5 +47,5 @@ export function useNowPlayingSync() {
       artist: program ? `${channel.name} · ${freq}` : `${BROADCASTER_LABEL[channel.broadcaster]} · ${freq}`,
       artworkUrl: artworkFor(now?.thumbnail_url),
     });
-  }, [currentId, live]);
+  }, [currentId, live, music]);
 }

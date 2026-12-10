@@ -1,3 +1,5 @@
+import { TurboModuleRegistry } from 'react-native';
+
 import { isExpoGo } from '../player/env';
 
 /**
@@ -15,7 +17,10 @@ export const AD_UNITS = {
  * 광고 SDK 는 네이티브 모듈이라 Expo Go 에는 없다. Expo Go 에서는 광고 자리(플레이스홀더)만 보인다.
  * 개발 중(__DEV__)에는 구글 테스트 광고만 띄운다 — 실제 광고를 직접 보거나 누르면 계정이 정지될 수 있다.
  */
-export const adsAvailable = !isExpoGo;
+// Expo Go 판별만으로는 부족하다 — 광고 SDK 를 넣기 전에 만든 개발 빌드나 Expo Go 판별이 빗나간 경우에도
+// 모듈이 없으면 AdMobViews 를 불러오는 순간 'RNGoogleMobileAdsModule could not be found' 오류가 났다(2026-12-10).
+// 그래서 네이티브 모듈이 실제로 들어 있는지도 확인한다.
+export const adsAvailable = !isExpoGo && TurboModuleRegistry.get('RNGoogleMobileAdsModule') != null;
 
 /** 오디오 광고(oaple, 시작 광고·채널 재생 전 광고)의 지면 ID·횟수 제한은 adSettings.ts */
 export const useTestAds = __DEV__;

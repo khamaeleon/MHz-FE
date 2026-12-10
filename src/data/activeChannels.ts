@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 
 import { CHANNELS, type Channel } from './channels';
+import { getLiveChannel, isLiveChannelId, isMusicChannelId } from './musicChannels';
 
 /**
  * 서버에서 켜 둔 채널(어드민 페이지 '채널' 탭). GET /channels 는 켜진 채널만 내려 주므로
@@ -20,6 +21,10 @@ export function setActiveChannelIds(ids: string[]) {
 }
 
 export function isChannelActive(id: string): boolean {
+  // 뮤직 채널(인라이브)은 서버 채널 목록에 없으므로 늘 켜진 것으로 본다
+  if (isMusicChannelId(id)) return true;
+  // 인라이브 라이브 방송은 지금 받아 둔 목록에 있을 때만(끝난 방송·아직 목록을 못 받음 → 자동 재생은 첫 라디오 채널로)
+  if (isLiveChannelId(id)) return getLiveChannel(id) !== undefined;
   const ids = useActiveStore.getState().ids;
   return !ids || ids.has(id);
 }

@@ -23,12 +23,15 @@ export const ChannelCard = memo(function ChannelCard({
   channel,
   now = null,
   tick,
+  subtitle,
 }: {
   channel: Channel;
   /** 지금 방송 중인 프로그램 (MHz-BE /channels). 없으면 채널 아트만 보인다 */
   now?: ChannelLive['now'];
   /** 진행 바 갱신용 현재 시각 (부모가 30초마다 넘겨준다) */
   tick: number;
+  /** 아래 줄 문구를 직접 정할 때 (뮤직 탭: 지금 나오는 곡) */
+  subtitle?: string | null;
 }) {
   const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
   const isFavorite = usePrefs((s) => s.favorites.includes(channel.id));
@@ -75,7 +78,7 @@ export const ChannelCard = memo(function ChannelCard({
         {channel.name}
       </Text>
       <Text style={styles.sub} numberOfLines={1}>
-        {now?.title ?? `${frequencyLabel(channel)} 라이브`}
+        {subtitle ?? now?.title ?? `${frequencyLabel(channel)} 라이브`}
       </Text>
     </Pressable>
   );

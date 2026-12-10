@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader } from '../src/components/BackHeader';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { useActiveChannels } from '../src/data/activeChannels';
-import { frequencyLabel } from '../src/data/channels';
+import { frequencyLabel, getChannel } from '../src/data/channels';
 import { playChannelById } from '../src/player/controller';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
@@ -17,7 +17,8 @@ export default function FavoritesScreen() {
   const currentId = usePlayerStore((s) => s.currentId);
   const all = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
   const channels = favorites
-    .map((id) => all.find((c) => c.id === id))
+    // 라디오는 켜진 채널만, 뮤직은 인스테이션 + 지금 방송 중인 라이브(뮤직 탭을 열면 목록을 받는다)
+    .map((id) => all.find((c) => c.id === id) ?? (id.startsWith('inlive-') ? getChannel(id) : undefined))
     .filter((c): c is (typeof all)[number] => Boolean(c));
 
   return (
@@ -28,7 +29,7 @@ export default function FavoritesScreen() {
         data={channels}
         keyExtractor={(c) => c.id}
         ListEmptyComponent={
-          <Text style={styles.empty}>LIVE 화면에서 별을 눌러 즐겨찾기를 추가해 보세요.</Text>
+          <Text style={styles.empty}>LIVE·뮤직 화면에서 별을 눌러 즐겨찾기를 추가해 보세요.</Text>
         }
         renderItem={({ item }) => {
           const current = item.id === currentId;
