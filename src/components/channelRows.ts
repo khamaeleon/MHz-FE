@@ -1,5 +1,6 @@
 import type { ChannelLive } from '../api/client';
 import type { LiveLoadState } from '../api/musicLive';
+import type { YoutubeItem } from '../api/youtube';
 import { CATEGORIES, type Channel } from '../data/channels';
 import { MUSIC_CHANNELS, musicCategory, type LiveChannel, type MusicCategory } from '../data/musicChannels';
 
@@ -10,7 +11,8 @@ import { MUSIC_CHANNELS, musicCategory, type LiveChannel, type MusicCategory } f
 
 export type Cell =
   | { kind: 'channel'; key: string; channel: Channel; now?: ChannelLive['now']; subtitle?: string }
-  | { kind: 'ad'; key: string; slot: number };
+  | { kind: 'ad'; key: string; slot: number }
+  | { kind: 'youtube'; key: string; item: YoutubeItem };
 
 export type Row =
   | { kind: 'cells'; key: string; cells: Cell[] }
@@ -25,12 +27,13 @@ export const GROUPS: { id: Group; label: string }[] = [
   { id: 'music', label: '뮤직' },
 ];
 
-/** 뮤직 하위 분류: 전체 · 라이브(인라이브 회원 방송) · 인스테이션 분류 */
-export type MusicCategoryId = 'all' | 'live' | MusicCategory;
+/** 뮤직 하위 분류: 전체 · 라이브(인라이브 회원 방송) · 유튜브(어드민이 고른 영상) · 인스테이션 분류 */
+export type MusicCategoryId = 'all' | 'live' | 'youtube' | MusicCategory;
 
 export const MUSIC_SUBCATEGORIES: { id: MusicCategoryId; label: string }[] = [
   { id: 'all', label: '전체' },
   { id: 'live', label: '라이브' },
+  { id: 'youtube', label: '유튜브' },
   { id: 'pop', label: '팝·가요' },
   { id: 'instrumental', label: '연주·집중' },
   { id: 'asmr', label: 'ASMR' },
@@ -38,6 +41,8 @@ export const MUSIC_SUBCATEGORIES: { id: MusicCategoryId; label: string }[] = [
 
 /** '뮤직 > 전체' 에 보여 주는 인기 라이브 방송 수 (나머지는 '더보기' → 라이브) */
 const POPULAR_LIVE = 6;
+/** '뮤직 > 전체' 에 보여 주는 유튜브 수 (나머지는 '더보기' → 유튜브) */
+const PREVIEW_YOUTUBE = 4;
 
 /**
  * 광고 위치. 라디오 '전체'는 채널 8개마다 1개씩 최대 3개(30채널 기준 8·16·24번째 뒤),
@@ -117,10 +122,39 @@ export function musicRows(args: {
   reloadLive: () => void;
   showAllLive: () => void;
   songs: Record<string, string | null>;
+  youtube: YoutubeItem[];
+  youtubeError: string | null;
+  reloadYoutube: () => void;
+  showAllYoutube: () => void;
 }): Row[] {
   const { favorites, categoryId, liveTag, live, liveState, reloadLive, showAllLive, songs } = args;
+  const { youtube, youtubeError, reloadYoutube, showAllYoutube } = args;
   const sort = favoritesFirst(favorites);
   const rows: Row[] = [];
+
+  // 유튜브: '전체'에서는 앞의 몇 개만(어드민 순서), '유튜브'에서는 전부. 유튜브만 보는 화면이면 다른 구역은 없다
+  const youtubeRows = (preview: boolean) => {
+    const items = preview ? youtube.slice(0, PREVIEW_YOUTUBE) : youtube;
+    if (preview && !items.length) return; // 전체에서는 등록한 게 없으면 구역을 숨긴다
+    rows.push({
+      kind: 'section',
+      key: 's-youtube',
+      title: '유튜브',
+      note: '화면이 켜져 있을 때만 재생',
+      action: preview && youtube.length > PREVIEW_YOUTUBE ? { label: '더보기', onPress: showAllYoutube } : undefined,
+    });
+    if (items.length) {
+      pushPairs(rows, items.map<Cell>((item) => ({ kind: 'youtube', key: `yt-${item.id}`, item })));
+    } else if (youtubeError) {
+      rows.push({ kind: 'empty', key: 'e-youtube', text: '유튜브 목록을 불러오지 못했어요', onRetry: reloadYoutube });
+    } else {
+      rows.push({ kind: 'empty', key: 'e-youtube', text: '아직 준비 중이에요' });
+    }
+  };
+  if (categoryId === 'youtube') {
+    youtubeRows(false);
+    return rows;
+  }
 
   if (categoryId !== 'live') {
     const stations = MUSIC_CHANNELS.filter((c) => categoryId === 'all' || musicCategory(c.id) === categoryId)
@@ -129,6 +163,7 @@ export function musicRows(args: {
     if (categoryId === 'all') rows.push({ kind: 'section', key: 's-station', title: '인스테이션', note: '24시간 음악·ASMR' });
     pushPairs(rows, withAds(stations, adPositions(stations.length, false)));
     if (categoryId !== 'all') return rows;
+    youtubeRows(true);
   }
 
   // 라이브 방송: '전체'에서는 청취자 많은 몇 곳만(서버가 인기순으로 준다), '라이브'에서는 전부 + 장르 거르기

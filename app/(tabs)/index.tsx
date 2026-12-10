@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChannelsLive, useNowTick } from '../../src/api/client';
 import { useInliveLiveRefresh } from '../../src/api/musicLive';
 import { useInstationSongs, useMusicStatus } from '../../src/api/musicNow';
+import { useYoutubeItems } from '../../src/api/youtube';
 import { AdSlot, refreshLiveAds } from '../../src/components/AdSlot';
 import { consumeLiveTabEntry, useBottomBarSpace } from '../../src/components/BottomBar';
 import { ChannelCard } from '../../src/components/ChannelCard';
@@ -35,6 +36,7 @@ import {
 import { LiveHero, LiveHeroCompact } from '../../src/components/LiveHero';
 import { BrandLogo } from '../../src/components/Logo';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { YoutubeCard } from '../../src/components/YoutubeCard';
 import { isChannelActive, useActiveChannels } from '../../src/data/activeChannels';
 import { CATEGORIES, getChannel } from '../../src/data/channels';
 import { useLiveRooms } from '../../src/data/musicChannels';
@@ -87,6 +89,8 @@ function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => 
   );
 }
 
+const EMPTY_YOUTUBE: never[] = [];
+
 /** 탭바 위 작은 재생 바(LiveHeroCompact 높이 약 52 + 간격)만큼 목록 아래를 더 띄운다 */
 const MINI_SPACE = 64;
 
@@ -118,6 +122,7 @@ export default function LiveScreen() {
   const liveRooms = useLiveRooms();
   const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic);
   const songs = useInstationSongs(isMusic);
+  const youtube = useYoutubeItems(isMusic);
 
   // 하단 탭바로 다른 탭에서 LIVE 로 옮겨 왔을 때만 광고를 새로 받는다(플레이어·검색에서 돌아올 때는 그대로).
   // 처음 들어올 때는 칸이 알아서 받는다. 실제 요청은 화면 전환이 끝난 뒤 칸마다 나눠서 한다(refreshNativeAds)
@@ -160,6 +165,9 @@ export default function LiveScreen() {
     setMusicCategoryId('live');
     setLiveTag(null);
   }, []);
+  const showAllYoutube = useCallback(() => setMusicCategoryId('youtube'), []);
+  const youtubeItems = youtube.data ?? EMPTY_YOUTUBE;
+  const reloadYoutube = youtube.reload;
   const rows = useMemo(
     () =>
       isMusic
@@ -172,9 +180,15 @@ export default function LiveScreen() {
             reloadLive,
             showAllLive,
             songs,
+            youtube: youtubeItems,
+            youtubeError: youtube.error,
+            reloadYoutube,
+            showAllYoutube,
           })
         : radioRows({ channels: all, favorites, categoryId, live }),
-    [isMusic, favorites, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, all, categoryId, live],
+    // reloadYoutube 는 매번 새 함수라 넣지 않는다(목록이 계속 다시 만들어지지 않게)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isMusic, favorites, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, all, categoryId, live, youtubeItems, youtube.error, showAllYoutube],
   );
   const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 
@@ -239,6 +253,8 @@ export default function LiveScreen() {
               {item.cells.map((cell) =>
                 cell.kind === 'channel' ? (
                   <ChannelCard key={cell.key} channel={cell.channel} now={cell.now ?? null} tick={tick} subtitle={cell.subtitle} />
+                ) : cell.kind === 'youtube' ? (
+                  <YoutubeCard key={cell.key} item={cell.item} />
                 ) : (
                   <AdSlot key={cell.key} slot={cell.slot} />
                 ),
@@ -289,7 +305,7 @@ export default function LiveScreen() {
           scrollEventThrottle={32}
           keyExtractor={(item) => item.key}
           ListHeaderComponent={header}
-          ListFooterComponent={isMusic ? <Text style={styles.credit}>음악 제공: 인라이브</Text> : undefined}
+          ListFooterComponent={isMusic ? <Text style={styles.credit}>음악 제공: 인라이브 · YouTube</Text> : undefined}
           // 스크롤하면 탭바 위에 작은 재생 바가 뜨므로 그만큼 더 띄운다
           contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + MINI_SPACE }]}
           renderItem={renderItem}
