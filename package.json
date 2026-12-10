@@ -56,7 +56,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "go": "expo start --go",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "version:set": "node scripts/set-version.mjs",
+    "apk": "node scripts/build-apk.mjs"
   },
   "private": true
 }

@@ -23,6 +23,7 @@ bash scripts/bootstrap.sh   # 처음 한 번 (package.json 없을 때)
 npx expo run:ios --device   # 개발 빌드 (백그라운드·잠금화면 포함)
 npx expo run:android --device   # Android 개발 빌드 (또는 android/ 를 Android Studio 로 열어 Run)
 npm run go                  # Expo Go 확인 모드 (백그라운드·잠금화면 없음)
+npm run apk -- 1.0.9        # 테스트 배포용 릴리스 APK → dist/mhz-1.0.9-release.apk (버전 맞춤·검증 포함, scripts/build-apk.mjs)
 ```
 
 ## 현재 상태 (2026-11-26)
@@ -72,6 +73,7 @@ npm run go                  # Expo Go 확인 모드 (백그라운드·잠금화�
 - 뮤직 탭 라이브(2026-12-10, **제휴 전 개발용**): 인라이브 회원 라이브 방송(약 190개, 공개 방만). 목록은 MHz-BE `GET /music/inlive/live`(서버가 사이트에서 받아 1분 캐시) → `src/api/musicLive.ts`(`useInliveLiveRefresh`, 뮤직 탭이 보이는 동안 1분마다) → `src/data/musicChannels.ts` 의 `setLiveRooms`(zustand). id `inlive-live-<방송국 id>`, `resolver: { type: 'pls' }` — 재생할 때마다 `listen.pls` 를 받아 `File1` 주소(`parsePls`, SHOUTcast MP3)로 재생. `getChannel` 은 지금 받아 둔 방송만 찾는다(듣고 있는 방송은 목록에서 빠져도 남김 — `setLiveRooms(rooms, keepId)`). 끝난 방송은 `isChannelActive` false → 자동 재생은 첫 라디오 채널, 즐겨찾기는 방송 중일 때만 보인다. 이전/다음은 라이브끼리. 카드 부제는 `👤 청취자 · 방 제목`, 플레이어·잠금화면은 방 제목(`Channel.subtitle`). 뮤직 탭 칩: 전체(인스테이션 + 라이브 구역) · 라이브(장르 하위 칩: 방송국의 첫 해시태그) · 팝·가요 · 연주·집중 · ASMR. 목록은 카드 두 장씩 한 줄(Row)로 직접 묶는다(구역 제목이 한 줄을 다 쓰게).
 - 뮤직 탭 → LIVE 탭으로 합침(2026-12-10 사용자 요청): 하단 탭은 다시 `LIVE | 편성 | 마이`(`app/(tabs)/music.tsx` 삭제). LIVE 탭 = 상단 카드(지금 듣는 채널 — 라디오·뮤직 모두, 뮤직이면 지금 곡·방 제목을 `musicLine` 으로) + 대카테고리 `라디오 | 뮤직`(밑줄 탭 `GroupTabs`) + 분류 칩(라디오: 방송사 분류 / 뮤직: 전체·라이브·팝·가요·연주·집중·ASMR, 라이브면 장르 하위 칩). 뮤직 > 전체는 인스테이션 + 인기 라이브 6곳(더보기 → 라이브). 목록은 줄(Row) 단위 `src/components/channelRows.ts`(`radioRows`·`musicRows`, 광고 칸 위치 `adPositions` 도 여기) — FlatList numColumns 를 쓰지 않는다. 뮤직 데이터(라이브 목록·인스테이션 지금 곡)는 뮤직을 볼 때만 받는다. 스크롤하면 대카테고리·칩은 위에 고정, 작은 재생 바(`LiveHeroCompact`)는 탭바 바로 위(`bottom: useBottomBarSpace() - 8`, 목록 아래 여백 +64). 처음 대카테고리는 지금 듣는 채널 쪽. 에뮬레이터(릴리스 빌드)에서 확인.
 - 개발 빌드가 에뮬레이터에서 켜자마자 꺼짐(2026-12-10 확인, 원인만 기록): `plugins/withCloseAppOnTaskRemoved.js` 의 MainActivity.onDestroy(isFinishing) → killProcess 가, 개발 빌드 런처(DevLauncherActivity)로 넘어가거나 개발 서버 주소(deep link)로 열 때 첫 MainActivity 가 끝나는 것에도 걸린다. 그래서 그날은 릴리스 빌드(`npx expo run:android --variant release`, 서버 주소는 `EXPO_PUBLIC_API_URL=...` 로 덮어씀)로 확인했다.
+- 앱 버전·APK 빌드(2026-12-10): 마이 탭 '앱 버전'은 `app.json` 의 `version`(Constants.expoConfig). `npm run version:set -- x.y.z`(`scripts/set-version.mjs`)가 app.json version·`android/app/build.gradle` versionName 을 맞추고 versionCode(app.json `android.versionCode` 에도)를 1 올린다. `npm run apk -- x.y.z`(`scripts/build-apk.mjs`) = 버전 맞춤 → fix-track-player → `./gradlew :app:clean assembleRelease`(서버 주소만 바뀌면 Gradle 이 예전 JS 번들을 다시 써서 다른 주소가 남을 수 있어 :app:clean) → aapt2 로 versionName·JS 번들에 .env 서버 주소(로컬 주소 없음) 확인 → `dist/mhz-<버전>-release.apk`. 셸의 EXPO_PUBLIC_API_URL 은 무시하고 .env 값으로. 디버그 키 서명(테스트 배포용). 어드민 'APK 배포' 탭 버전 칸에 같은 번호를 넣는다.
 - 다음: 추가 채널 실기기 재생 확인, 새 아이콘 실기기 확인, 지역국(지역 선택), 프로그램 상세(P1)
 
 ## 채널 스트림 API (출처: https://blog.bsod.kr/137, https://github.com/BSofDeath/radio.bsod.kr)

@@ -2,7 +2,7 @@
   "expo": {
     "name": "메가헤르츠",
     "slug": "mhz",
-    "version": "1.0.0",
+    "version": "1.0.9",
     "scheme": "mhz",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -39,7 +39,8 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ]
+      ],
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",
