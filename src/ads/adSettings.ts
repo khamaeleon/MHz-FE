@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { create } from 'zustand';
 
 import { apiGet, isApiConfigured } from '../api/client';
 import { AD_UNITS } from './config';
@@ -13,7 +14,8 @@ import { AD_UNITS } from './config';
  *     "preroll": { "enabled": true, "media_script_no": "93c1…", "min_interval_sec": 10,
  *                  "channels": { "kbs-cool": "93c1…", … } } }   ← 채널별 지면, 없는 채널은 media_script_no
  * - admob_units (AdMob 광고 단위, 플랫폼별):
- *   { "live_native": { "ios": "ca-app-pub-…/…", "android": "…" }, "schedule_banner": { "ios": "…", "android": "…" } }
+ *   { "live_native": { "enabled": true, "ios": "ca-app-pub-…/…", "android": "…" }, "schedule_banner": { "enabled": true, "ios": "…", "android": "…" } }
+ *   enabled 가 false 면 그 영역의 광고 칸(자리)을 아예 빼고 광고를 요청하지 않는다. 값이 없으면 켜짐.
  */
 
 export type AudioAdSlotSettings = {
@@ -64,6 +66,14 @@ export function getAdUnits(): AdUnits {
   return adUnits;
 }
 
+/** 영역별 AdMob 광고 사용 여부(어드민 'AdMob 광고 단위' 카드). 설정을 받기 전엔 켜짐, 받으면 화면이 다시 그려진다 */
+export type AdAreas = { liveNative: boolean; scheduleBanner: boolean };
+const useAdAreaStore = create<AdAreas>(() => ({ liveNative: true, scheduleBanner: true }));
+
+export function useAdAreas(): AdAreas {
+  return useAdAreaStore();
+}
+
 /* ---------- 서버 값 해석 (형식이 틀린 항목은 기본값 유지) ---------- */
 
 type Raw = Record<string, unknown>;
@@ -102,6 +112,13 @@ function parse(raw: unknown): AudioAdSettings {
   };
 }
 
+function parseAdAreas(raw: unknown): AdAreas {
+  const on = (area: unknown) => (isObj(area) ? bool(area.enabled, true) : true);
+  return isObj(raw)
+    ? { liveNative: on(raw.live_native), scheduleBanner: on(raw.schedule_banner) }
+    : { liveNative: true, scheduleBanner: true };
+}
+
 function parseAdUnits(raw: unknown): AdUnits {
   if (!isObj(raw)) return { ...AD_UNITS };
   const os = Platform.OS === 'android' ? 'android' : 'ios';
@@ -119,6 +136,7 @@ export function loadAdSettings(): Promise<void> {
     .then((cfg) => {
       settings = parse(cfg.audio_ads);
       adUnits = parseAdUnits(cfg.admob_units);
+      useAdAreaStore.setState(parseAdAreas(cfg.admob_units));
     })
     .catch(() => undefined);
   return loading;

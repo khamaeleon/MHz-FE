@@ -20,6 +20,7 @@ import { useChannelsLive, useNowTick } from '../../src/api/client';
 import { useInliveLiveRefresh } from '../../src/api/musicLive';
 import { useInstationSongs, useMusicStatus } from '../../src/api/musicNow';
 import { useYoutubeItems } from '../../src/api/youtube';
+import { useAdAreas } from '../../src/ads/adSettings';
 import { AdSlot, refreshLiveAds } from '../../src/components/AdSlot';
 import { consumeLiveTabEntry, useBottomBarSpace } from '../../src/components/BottomBar';
 import { ChannelCard } from '../../src/components/ChannelCard';
@@ -167,6 +168,7 @@ export default function LiveScreen() {
     setMusicCategoryId('live');
     setLiveTag(null);
   }, []);
+  const adAreas = useAdAreas(); // 어드민에서 LIVE 네이티브 광고를 끄면 광고 칸이 빠진다
   const youtubeItems = youtube.data ?? EMPTY_YOUTUBE;
   const reloadYoutube = youtube.reload;
   const rows = useMemo(
@@ -182,11 +184,12 @@ export default function LiveScreen() {
             reloadLive,
             showAllLive,
             songs,
+            showAds: adAreas.liveNative,
           })
-        : radioRows({ channels: all, categoryId, live }),
+        : radioRows({ channels: all, categoryId, live, showAds: adAreas.liveNative }),
     // reloadYoutube 는 매번 새 함수라 넣지 않는다(목록이 계속 다시 만들어지지 않게)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isAi, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error],
+    [isAi, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
   );
   const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 

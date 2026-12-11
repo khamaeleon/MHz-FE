@@ -13,6 +13,7 @@ import {
   useApi,
   type ScheduleSlot,
 } from '../../src/api/client';
+import { useAdAreas } from '../../src/ads/adSettings';
 import { AD_BANNER_HEIGHT, AdBanner } from '../../src/components/AdSlot';
 import { useBottomBarSpace } from '../../src/components/BottomBar';
 import { ChannelArt } from '../../src/components/ChannelArt';
@@ -31,10 +32,11 @@ const ROW_HEIGHT = 72;
 
 type Row = { kind: 'slot'; key: string; slot: ScheduleSlot } | { kind: 'ad'; key: string; index: number };
 
-/** 편성 목록 중간중간에 광고 2개 (1/3·2/3 지점). 편성이 짧으면 가운데 1개, 3개 미만이면 넣지 않는다 */
-function withAds(slots: ScheduleSlot[]): Row[] {
+/** 편성 목록 중간중간에 광고 2개 (1/3·2/3 지점). 편성이 짧으면 가운데 1개, 3개 미만이면 넣지 않는다.
+ *  showAds 가 false 면(어드민에서 편성 배너를 끔) 배너 자리 없이 편성만 */
+function withAds(slots: ScheduleSlot[], showAds: boolean): Row[] {
   const n = slots.length;
-  const at = n >= 6 ? [Math.floor(n / 3), Math.floor((2 * n) / 3)] : n >= 3 ? [Math.floor(n / 2)] : [];
+  const at = !showAds ? [] : n >= 6 ? [Math.floor(n / 3), Math.floor((2 * n) / 3)] : n >= 3 ? [Math.floor(n / 2)] : [];
   const rows: Row[] = [];
   slots.forEach((slot, i) => {
     const ad = at.indexOf(i);
@@ -72,7 +74,8 @@ export default function ScheduleScreen() {
     { ttlMs: 10 * 60_000 },
   );
   const slots = data ?? [];
-  const rows = useMemo(() => withAds(data ?? []), [data]);
+  const showAds = useAdAreas().scheduleBanner;
+  const rows = useMemo(() => withAds(data ?? [], showAds), [data, showAds]);
   // 광고 줄은 높이가 달라서 각 줄의 위치를 미리 계산해 둔다 (getItemLayout·자동 스크롤용)
   const offsets = useMemo(() => {
     let y = 0;

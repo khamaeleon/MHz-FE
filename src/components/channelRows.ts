@@ -57,8 +57,10 @@ export function adPositions(count: number, many: boolean): number[] {
   return at;
 }
 
-/** 정해진 위치(채널 n개 뒤)에 광고 칸을 끼운다. 칸 번호(slot)는 1부터 — 받아 둔 광고를 칸 번호로 다시 쓴다 */
-function withAds(cells: Cell[], ads: number[], firstSlot = 1): Cell[] {
+/** 정해진 위치(채널 n개 뒤)에 광고 칸을 끼운다. 칸 번호(slot)는 1부터 — 받아 둔 광고를 칸 번호로 다시 쓴다.
+ *  showAds 가 false 면(어드민에서 LIVE 네이티브 광고를 끔) 광고 칸 자체를 넣지 않는다 */
+function withAds(cells: Cell[], ads: number[], showAds: boolean, firstSlot = 1): Cell[] {
+  if (!showAds) return cells;
   const out: Cell[] = [];
   cells.forEach((cell, i) => {
     out.push(cell);
@@ -81,8 +83,10 @@ export function radioRows(args: {
   channels: Channel[];
   categoryId: string;
   live: Map<string, ChannelLive>;
+  /** 광고 칸을 넣을지 (어드민 LIVE 네이티브 광고 사용 여부) */
+  showAds: boolean;
 }): Row[] {
-  const { channels, categoryId, live } = args;
+  const { channels, categoryId, live, showAds } = args;
   const allowed = CATEGORIES.find((c) => c.id === categoryId)?.broadcasters ?? null;
   const list = channels.filter((c) => !allowed || allowed.includes(c.broadcaster));
   const cells = list.map<Cell>((channel) => ({
@@ -92,7 +96,7 @@ export function radioRows(args: {
     now: live.get(channel.id)?.now ?? null,
   }));
   const rows: Row[] = [];
-  pushPairs(rows, withAds(cells, adPositions(cells.length, categoryId === 'all')));
+  pushPairs(rows, withAds(cells, adPositions(cells.length, categoryId === 'all'), showAds));
   return rows;
 }
 
@@ -116,8 +120,10 @@ export function musicRows(args: {
   reloadLive: () => void;
   showAllLive: () => void;
   songs: Record<string, string | null>;
+  /** 광고 칸을 넣을지 (어드민 LIVE 네이티브 광고 사용 여부) */
+  showAds: boolean;
 }): Row[] {
-  const { categoryId, liveTag, live, liveState, reloadLive, showAllLive, songs } = args;
+  const { categoryId, liveTag, live, liveState, reloadLive, showAllLive, songs, showAds } = args;
   const rows: Row[] = [];
 
   if (categoryId !== 'live') {
@@ -125,7 +131,7 @@ export function musicRows(args: {
       .filter((c) => categoryId === 'all' || musicCategory(c.id) === categoryId)
       .map<Cell>((channel) => ({ kind: 'channel', key: channel.id, channel, subtitle: songs[channel.id] ?? '24시간 방송' }));
     if (categoryId === 'all') rows.push({ kind: 'section', key: 's-station', title: '인스테이션', note: '24시간 음악·ASMR' });
-    pushPairs(rows, withAds(stations, adPositions(stations.length, false)));
+    pushPairs(rows, withAds(stations, adPositions(stations.length, false), showAds));
     if (categoryId !== 'all') return rows;
   }
 
@@ -143,7 +149,7 @@ export function musicRows(args: {
   });
   if (rooms.length) {
     const cells = rooms.map<Cell>((l) => ({ kind: 'channel', key: l.channel.id, channel: l.channel, subtitle: liveSubtitle(l) }));
-    pushPairs(rows, popularOnly ? cells : withAds(cells, adPositions(cells.length, false)));
+    pushPairs(rows, popularOnly ? cells : withAds(cells, adPositions(cells.length, false), showAds));
   } else if (liveState === 'loading') {
     rows.push({ kind: 'empty', key: 'e-live', text: '방송 목록을 불러오는 중이에요' });
   } else if (liveState === 'error') {
