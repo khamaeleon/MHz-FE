@@ -53,14 +53,15 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "node scripts/sync-app-icons.mjs android && expo run:android",
+    "ios": "node scripts/sync-app-icons.mjs ios && expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "go": "expo start --go",
     "test": "node --test tests/",
     "version:set": "node scripts/set-version.mjs",
-    "apk": "node scripts/build-apk.mjs"
+    "apk": "node scripts/build-apk.mjs",
+    "icons:sync": "node scripts/sync-app-icons.mjs"
   },
   "private": true
 }

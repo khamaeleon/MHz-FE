@@ -49,6 +49,7 @@ delete env.EXPO_PUBLIC_API_URL;
 console.log(`\n▶ 버전 ${version} · 서버 ${apiUrl}\n`);
 run(process.execPath, ['scripts/set-version.mjs', version]);
 run(process.execPath, ['scripts/fix-track-player.mjs']);
+run(process.execPath, ['scripts/sync-app-icons.mjs', 'android']);
 run('./gradlew', [':app:clean', 'assembleRelease'], { cwd: join(root, 'android'), env });
 
 const apk = join(root, 'android/app/build/outputs/apk/release/app-release.apk');
