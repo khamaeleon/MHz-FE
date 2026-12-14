@@ -13,8 +13,8 @@ import { AccessibilityInfo, Animated, Easing, Image, Platform, StyleSheet } from
 const BG = '#0E0E12';
 const BLUE = 'rgb(57,88,255)';
 /** splash-icon.png 원본 크기(px) */
-const SRC_W = 910;
-const SRC_H = 373;
+const SRC_W = 1002;
+const SRC_H = 376;
 /** app.json expo-splash-screen imageWidth (android.imageWidth) */
 const LOGO_W = Platform.OS === 'android' ? 170 : 220;
 const LOGO_H = (SRC_H * LOGO_W) / SRC_W;

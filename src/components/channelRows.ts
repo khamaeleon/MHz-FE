@@ -19,24 +19,24 @@ export type Row =
   | { kind: 'section'; key: string; title: string; note?: string; action?: { label: string; onPress: () => void } }
   | { kind: 'empty'; key: string; text: string; onRetry?: () => void };
 
-/** 대카테고리 */
-export type Group = 'radio' | 'music' | 'ai';
+/** 대카테고리: 지상파 라디오 | Music | AI 음원 List | ASMR (2026-12-14, ASMR 은 뮤직에서 분리) */
+export type Group = 'radio' | 'music' | 'ai' | 'asmr';
 
-export const GROUPS: { id: Group; label: string }[] = [
-  { id: 'radio', label: '라디오' },
-  { id: 'music', label: '뮤직' },
-  { id: 'ai', label: 'AI음원모음' },
+export const GROUPS: { id: Group; label: string; badge?: 'LIVE' | 'HOT' }[] = [
+  { id: 'radio', label: '지상파 라디오', badge: 'LIVE' },
+  { id: 'music', label: 'Music' },
+  { id: 'ai', label: 'AI 음원 List', badge: 'HOT' },
+  { id: 'asmr', label: 'ASMR' },
 ];
 
-/** 뮤직 하위 분류: 전체 · 라이브(인라이브 회원 방송) · 인스테이션 분류 */
-export type MusicCategoryId = 'all' | 'live' | MusicCategory;
+/** 뮤직 하위 분류: 전체 · 라이브(인라이브 회원 방송) · 인스테이션 분류 (ASMR 은 대카테고리) */
+export type MusicCategoryId = 'all' | 'live' | Exclude<MusicCategory, 'asmr'>;
 
 export const MUSIC_SUBCATEGORIES: { id: MusicCategoryId; label: string }[] = [
   { id: 'all', label: '전체' },
   { id: 'live', label: '라이브' },
   { id: 'pop', label: '팝·가요' },
   { id: 'instrumental', label: '연주·집중' },
-  { id: 'asmr', label: 'ASMR' },
 ];
 
 /** '뮤직 > 전체' 에 보여 주는 인기 라이브 방송 수 (나머지는 '더보기' → 라이브) */
@@ -128,9 +128,9 @@ export function musicRows(args: {
 
   if (categoryId !== 'live') {
     const stations = visibleInstation()
-      .filter((c) => categoryId === 'all' || musicCategory(c.id) === categoryId)
+      .filter((c) => musicCategory(c.id) !== 'asmr' && (categoryId === 'all' || musicCategory(c.id) === categoryId))
       .map<Cell>((channel) => ({ kind: 'channel', key: channel.id, channel, subtitle: songs[channel.id] ?? '24시간 방송' }));
-    if (categoryId === 'all') rows.push({ kind: 'section', key: 's-station', title: '인스테이션', note: '24시간 음악·ASMR' });
+    if (categoryId === 'all') rows.push({ kind: 'section', key: 's-station', title: '인스테이션', note: '24시간 음악' });
     pushPairs(rows, withAds(stations, adPositions(stations.length, false), showAds));
     if (categoryId !== 'all') return rows;
   }
@@ -157,6 +157,16 @@ export function musicRows(args: {
   } else {
     rows.push({ kind: 'empty', key: 'e-live', text: '지금 방송 중인 곳이 없어요' });
   }
+  return rows;
+}
+
+/** ASMR: 인스테이션 ASMR 채널(빗소리·파도소리 등, 24시간) */
+export function asmrRows(args: { songs: Record<string, string | null>; showAds: boolean }): Row[] {
+  const stations = visibleInstation()
+    .filter((c) => musicCategory(c.id) === 'asmr')
+    .map<Cell>((channel) => ({ kind: 'channel', key: channel.id, channel, subtitle: args.songs[channel.id] ?? '24시간 방송' }));
+  const rows: Row[] = [];
+  pushPairs(rows, withAds(stations, adPositions(stations.length, false), args.showAds));
   return rows;
 }
 

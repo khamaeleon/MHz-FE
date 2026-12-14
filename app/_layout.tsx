@@ -11,6 +11,7 @@ import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { loadAdSettingsWithin } from '../src/ads/adSettings';
 import { activeChannels, isChannelActive } from '../src/data/activeChannels';
 import { initAds } from '../src/ads/init';
+import { isPreview, startPreviewListener } from '../src/preview';
 import { usePlayerStore } from '../src/store/player';
 import { startCellularGuard } from '../src/player/cellularGuard';
 import { playChannelById } from '../src/player/controller';
@@ -69,6 +70,14 @@ export default function RootLayout() {
         // 광고 SDK: 화면이 뜬 뒤에 추적 허용·동의 팝업을 띄우고 초기화 (기다리지 않는다)
         void initAds();
       };
+      // 어드민 미리보기(src/preview.ts): 스플래시·시작 광고·자동 재생 없이 바로 화면(소리는 직접 누를 때만)
+      if (isPreview) {
+        startPreviewListener();
+        hideSplash();
+        void loadAdSettingsWithin(1500);
+        return;
+      }
+
       const splashTimer = setTimeout(hideSplash, Math.max(0, appStartedAt + SPLASH_SHOW_MS - Date.now()));
 
       await loadAdSettingsWithin(1500);

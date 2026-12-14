@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import {
   BackHandler,
@@ -31,6 +32,7 @@ import {
   musicRows,
   radioRows,
   aiRows,
+  asmrRows,
   type Group,
   type MusicCategoryId,
   type Row,
@@ -41,7 +43,8 @@ import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { YoutubeCard } from '../../src/components/YoutubeCard';
 import { isChannelActive, useActiveChannels } from '../../src/data/activeChannels';
 import { CATEGORIES, getChannel } from '../../src/data/channels';
-import { useHiddenInstationVersion, useLiveRooms } from '../../src/data/musicChannels';
+import { musicCategory, useHiddenInstationVersion, useLiveRooms } from '../../src/data/musicChannels';
+import { usePreviewGroup } from '../../src/preview';
 import { usePlayerStore } from '../../src/store/player';
 import { usePrefs } from '../../src/store/prefs';
 import { colors, radius } from '../../src/theme';
@@ -75,19 +78,46 @@ function Chips<T extends string>({
   );
 }
 
-/** 대카테고리: 라디오 | 뮤직 (밑줄 탭 모양 — 아래 분류 칩과 구분되게) */
+/**
+ * 대카테고리: 지상파 라디오(LIVE) | Music | AI 음원 ˅ List(HOT) | ASMR — 사이에 얇은 세로 구분선,
+ * 글자 오른쪽 위에 빨간 배지. 고른 것은 흰 글자, 나머지는 회색. 좁은 화면에서는 옆으로 밀린다.
+ */
 function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => void }) {
   return (
-    <View style={styles.groups}>
-      {GROUPS.map((g) => {
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.groupsScroll} contentContainerStyle={styles.groups}>
+      {GROUPS.map((g, i) => {
         const selected = g.id === value;
+        const textStyle = [styles.groupText, selected && styles.groupTextSelected];
         return (
-          <Pressable key={g.id} onPress={() => onChange(g.id)} style={[styles.group, selected && styles.groupSelected]}>
-            <Text style={[styles.groupText, selected && styles.groupTextSelected]}>{g.label}</Text>
-          </Pressable>
+          <View key={g.id} style={styles.groupItem}>
+            {i > 0 && <View style={styles.groupDivider} />}
+            <Pressable
+              onPress={() => onChange(g.id)}
+              style={styles.group}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              accessibilityLabel={g.label}
+            >
+              {g.id === 'ai' ? (
+                // 'AI 음원 ˅ List': 가운데 작은 꺾쇠는 시안 그대로 장식(누르면 다른 메뉴처럼 AI 음원 목록)
+                <View style={styles.groupRow}>
+                  <Text style={textStyle}>AI 음원</Text>
+                  <Ionicons name="chevron-down" size={12} color={colors.textSecondary} style={styles.groupChevron} />
+                  <Text style={textStyle}>List</Text>
+                </View>
+              ) : (
+                <Text style={textStyle}>{g.label}</Text>
+              )}
+              {g.badge && (
+                <View style={[styles.groupBadge, g.id === 'ai' && styles.groupBadgeAi]}>
+                  <Text style={styles.groupBadgeText}>{g.badge}</Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -110,7 +140,14 @@ export default function LiveScreen() {
   const lastId = usePrefs((s) => s.recentChannels[0]);
   const currentId = usePlayerStore((s) => s.currentId);
   // 처음엔 지금 듣는 채널 쪽(뮤직 채널을 듣다가 앱을 열면 뮤직)
-  const [group, setGroup] = useState<Group>(() => (currentId?.startsWith('inlive-') ? 'music' : 'radio'));
+  const [group, setGroup] = useState<Group>(() =>
+    currentId?.startsWith('inlive-') ? (musicCategory(currentId) === 'asmr' ? 'asmr' : 'music') : 'radio',
+  );
+  // 어드민 미리보기: 어드민에서 보는 채널 관리 탭에 맞춰 대카테고리를 바꾼다(src/preview.ts)
+  const previewGroup = usePreviewGroup();
+  useEffect(() => {
+    if (previewGroup) setGroup(previewGroup);
+  }, [previewGroup]);
   const [categoryId, setCategoryId] = useState('all');
   const [musicCategoryId, setMusicCategoryId] = useState<MusicCategoryId>('all');
   const [liveTag, setLiveTag] = useState<string | null>(null);
@@ -121,9 +158,10 @@ export default function LiveScreen() {
   // 뮤직·AI음원모음 데이터는 그 대카테고리를 보고 있을 때만 받는다
   const isMusic = group === 'music';
   const isAi = group === 'ai';
+  const isAsmr = group === 'asmr';
   const liveRooms = useLiveRooms();
   const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic);
-  const songs = useInstationSongs(isMusic);
+  const songs = useInstationSongs(isMusic || isAsmr);
   const hiddenInstation = useHiddenInstationVersion(); // 어드민에서 끈 인스테이션이 바뀌면 다시 그린다
   const youtube = useYoutubeItems(isAi);
 
@@ -175,6 +213,8 @@ export default function LiveScreen() {
     () =>
       isAi
         ? aiRows({ youtube: youtubeItems, loading: youtube.loading, error: youtube.error, reload: reloadYoutube })
+        : isAsmr
+        ? asmrRows({ songs, showAds: adAreas.liveNative })
         : isMusic
         ? musicRows({
             categoryId: musicCategoryId,
@@ -189,7 +229,7 @@ export default function LiveScreen() {
         : radioRows({ channels: all, categoryId, live, showAds: adAreas.liveNative }),
     // reloadYoutube 는 매번 새 함수라 넣지 않는다(목록이 계속 다시 만들어지지 않게)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isAi, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
+    [isAi, isAsmr, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
   );
   const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 
@@ -225,12 +265,12 @@ export default function LiveScreen() {
               />
             )}
           </>
-        ) : isAi ? null : (
+        ) : isAi || isAsmr ? null : (
           <Chips items={CATEGORIES} value={categoryId} onChange={setCategoryId} />
         )}
       </View>
     ),
-    [group, isMusic, isAi, musicCategoryId, tags, liveTag, categoryId],
+    [group, isMusic, isAi, isAsmr, musicCategoryId, tags, liveTag, categoryId],
   );
 
   // 아래 값들은 바뀔 때만 새로 만든다. 매번 새로 만들면 목록이 카드 전체를 다시 그려서 터치가 늦어진다
@@ -371,11 +411,21 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   filters: { gap: 10 },
-  groups: { flexDirection: 'row', gap: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, marginTop: 8 },
-  group: { paddingVertical: 8, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -StyleSheet.hairlineWidth },
-  groupSelected: { borderBottomColor: colors.text },
-  groupText: { color: colors.textSecondary, fontSize: 17, fontWeight: '700' },
+  // 리스트 여백(16) 안에서 메뉴가 화면 끝까지 밀리도록 좌우로 넓힌다
+  groupsScroll: { flexGrow: 0, marginHorizontal: -16, marginTop: 4 },
+  groups: { paddingHorizontal: 16, alignItems: 'flex-end' },
+  groupItem: { flexDirection: 'row', alignItems: 'flex-end' },
+  groupDivider: { width: StyleSheet.hairlineWidth * 2, height: 16, backgroundColor: colors.border, marginHorizontal: 10, marginBottom: 11 },
+  // 위쪽 여백은 배지 자리
+  group: { paddingTop: 16, paddingBottom: 8 },
+  groupRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  groupChevron: { marginHorizontal: 3, marginTop: 1 },
+  groupText: { color: colors.textSecondary, fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   groupTextSelected: { color: colors.text },
+  groupBadge: { position: 'absolute', top: 0, right: -2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: colors.live },
+  // 'AI 음원 ˅ List' 는 시안처럼 '음원' 위에
+  groupBadgeAi: { right: 30 },
+  groupBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800', letterSpacing: 0.2 },
   // 리스트 여백(16) 안에서 칩이 화면 끝까지 스크롤되도록 좌우로 넓힌다
   chipsScroll: { flexGrow: 0, marginHorizontal: -16 },
   chips: { paddingHorizontal: 16, paddingBottom: 2, gap: 8 },
