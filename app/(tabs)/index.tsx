@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  Alert,
   BackHandler,
   FlatList,
   Platform,
@@ -24,6 +23,7 @@ import { useYoutubeItems } from '../../src/api/youtube';
 import { useAdAreas } from '../../src/ads/adSettings';
 import { AdSlot, refreshLiveAds } from '../../src/components/AdSlot';
 import { consumeLiveTabEntry, FAB_MARGIN, FAB_SIZE, useBottomBarSpace, useFabBottom } from '../../src/components/BottomBar';
+import { ExitDialog } from '../../src/components/ExitDialog';
 import { ChannelCard } from '../../src/components/ChannelCard';
 import {
   GROUPS,
@@ -177,29 +177,18 @@ export default function LiveScreen() {
   // Android: 홈에서 뒤로 버튼을 누르면 확인하고, '종료하기'를 선택했을 때만 종료한다.
   // 종료는 BackHandler.exitApp() → MainActivity.invokeDefaultOnBackPressed 가 finish → onDestroy 가 재생·알림·프로세스 정리
   // (plugins/withCloseAppOnTaskRemoved.js)
-  const exitDialogOpen = useRef(false);
+  const [exitDialogVisible, setExitDialogVisible] = useState(false);
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'android') return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (exitDialogOpen.current) return true;
-        exitDialogOpen.current = true;
-        const cancelExit = () => { exitDialogOpen.current = false; };
-        Alert.alert(
-          '앱을 종료할까요?',
-          '재생 중인 방송도 함께 종료돼요.',
-          [
-            { text: '취소', style: 'cancel', onPress: cancelExit },
-            { text: '종료하기', onPress: () => {
-              exitDialogOpen.current = false;
-              BackHandler.exitApp();
-            } },
-          ],
-          { cancelable: true, onDismiss: cancelExit },
-        );
+        setExitDialogVisible(true);
         return true;
       });
-      return () => sub.remove();
+      return () => {
+        sub.remove();
+        setExitDialogVisible(false);
+      };
     }, []),
   );
 
@@ -343,6 +332,14 @@ export default function LiveScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
+      <ExitDialog
+        visible={exitDialogVisible}
+        onCancel={() => setExitDialogVisible(false)}
+        onExit={() => {
+          setExitDialogVisible(false);
+          BackHandler.exitApp();
+        }}
+      />
       <ScreenHeader
         title=""
         left={<BrandLogo height={22} />}
