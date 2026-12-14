@@ -1,0 +1,30 @@
+# 메가헤르츠 웹 버전 (Expo 웹 빌드 + nginx)
+#   docker compose up -d --build     # 빌드하고 띄우기 (코드를 받은 뒤에도 같은 명령)
+#   docker compose logs -f web       # 로그
+#   docker compose down              # 내리기
+#
+# 아래 값은 셸 환경변수 또는 이 폴더의 .env 로 바꿀 수 있다(없으면 기본값).
+#   WEB_BIND  기본 127.0.0.1 (같은 서버 nginx·ALB 앞단이 받을 때). 바로 외부에 열려면 0.0.0.0
+#   WEB_PORT  기본 8080
+
+services:
+  web:
+    build:
+      context: .
+      args:
+        # 비우면 커밋된 .env 의 주소(https://mhz.api.adpilot.co.kr)로 빌드한다
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL:-https://mhz.api.adpilot.co.kr}
+    image: mhz-web:latest
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

@@ -1,0 +1,12 @@
+node_modules
+android
+ios
+dist
+web-dist
+.expo
+.git
+.idea
+.claude
+*.apk
+assets/design
+.env*.local
