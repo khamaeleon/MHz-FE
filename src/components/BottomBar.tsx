@@ -9,13 +9,13 @@ import { colors } from '../theme';
 
 /**
  * 하단 메뉴 (2026-12-14): 오른쪽 아래 둥근 버튼 하나. 누르면 지금 화면을 뺀 나머지 메뉴가
- * 버튼 위(좌측 상단)에서 왼쪽까지 부채꼴로 펼쳐지고, 누르면 그 메뉴로 간다. 버튼에는 지금 화면의 아이콘(라이브는 로고).
+ * 버튼 위(좌측 상단)에서 왼쪽까지 부채꼴로 펼쳐지고, 누르면 그 메뉴로 간다. 버튼에는 메뉴 아이콘과 Menu를 표시한다.
  * 메뉴 이동은 탭바 props(navigation 등)에 기대지 않고 expo-router 주소로 처리한다
  * (SDK 버전에 따라 tabBar 에 넘어오는 props 가 달라 navigation 이 비어 있는 경우가 있었음).
  */
 type Menu = { href: Href; path: string; label: string; icon?: keyof typeof Ionicons.glyphMap };
 const MENUS: Menu[] = [
-  { href: '/', path: '/', label: '라이브' }, // 아이콘 = 로고(assets/nav-live.png)
+  { href: '/', path: '/', label: '홈' }, // 아이콘 = 로고(assets/nav-live.png)
   { href: '/schedule', path: '/schedule', label: '편성표', icon: 'calendar-outline' },
   { href: '/(tabs)/notices', path: '/notices', label: '공지사항', icon: 'megaphone-outline' },
   { href: '/my', path: '/my', label: 'MY', icon: 'person-outline' },
@@ -132,11 +132,8 @@ export function BottomBar() {
         accessibilityLabel={open ? '메뉴 닫기' : `메뉴 열기 (지금: ${current.label})`}
         accessibilityState={{ expanded: open }}
       >
-        {open ? (
-          <Ionicons name="close" size={28} color={colors.text} />
-        ) : (
-          <MenuIcon menu={current} size={FAB_SIZE} color={colors.text} />
-        )}
+        <Ionicons name={open ? 'close' : 'grid-outline'} size={26} color={colors.text} />
+        {!open && <Text style={styles.fabLabel}>Menu</Text>}
       </Pressable>
     </View>
   );
@@ -161,6 +158,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   fabOpen: { backgroundColor: colors.surface2 },
+  fabLabel: { color: colors.text, fontSize: 10, lineHeight: 13, fontWeight: '700' },
   itemWrap: { position: 'absolute', width: ITEM_SIZE, alignItems: 'center' },
   item: {
     width: ITEM_SIZE,
