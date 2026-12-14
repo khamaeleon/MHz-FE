@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
 
 /** 둥근 버튼의 아래 여백 (안전 영역 포함) */
 function fabBottom(insetBottom: number): number {
-  return Math.max(insetBottom, 12) + 8;
+  return Math.max(insetBottom, 12) + 18;
 }
 
 /** 둥근 버튼 아래 위치 — LIVE 의 작은 재생 바를 버튼 옆에 맞출 때 쓴다 (주소와 무관해 다시 그려지지 않는다) */
