@@ -70,8 +70,12 @@ export function getAdUnits(): AdUnits {
 export type AdAreas = { liveNative: boolean; scheduleBanner: boolean };
 const useAdAreaStore = create<AdAreas>(() => ({ liveNative: true, scheduleBanner: true }));
 
+/** 웹에는 AdMob 이 없어서 광고 칸·배너 자리를 아예 넣지 않는다(빈 'AD' 칸이 보이지 않게) */
+const NO_AD_AREAS: AdAreas = { liveNative: false, scheduleBanner: false };
+
 export function useAdAreas(): AdAreas {
-  return useAdAreaStore();
+  const areas = useAdAreaStore();
+  return Platform.OS === 'web' ? NO_AD_AREAS : areas;
 }
 
 /* ---------- 서버 값 해석 (형식이 틀린 항목은 기본값 유지) ---------- */

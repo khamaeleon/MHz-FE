@@ -1,5 +1,8 @@
+import { Platform } from 'react-native';
+
 import type { Channel } from '../data/channels';
 import { parsePls } from '../music/shoutcast';
+import { API_URL } from './client';
 
 /**
  * 방송사 API에서 일시적으로만 유효한 HLS(m3u8) URL을 받아온다.
@@ -67,6 +70,13 @@ async function resolveKbs(code: string): Promise<string> {
 }
 
 async function resolveMbc(channel: string): Promise<string> {
+  // 웹: MBC 주소 조회 API 가 CORS 를 막아서 MHz-BE 가 대신 받는다(GET /stream/mbc/:channel)
+  if (Platform.OS === 'web') {
+    const res = await fetchWithTimeout(`${API_URL}/stream/mbc/${channel}`);
+    const { url } = (await res.json()) as { url?: string };
+    if (!url) throw new StreamError('MBC 스트림 주소를 받지 못했어요');
+    return url;
+  }
   const res = await fetchWithTimeout(
     `https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=${channel}`,
   );

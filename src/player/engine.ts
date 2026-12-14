@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { isExpoGo } from './env';
 import type { Engine } from './types';
 
@@ -10,6 +12,8 @@ import type { Engine } from './types';
  * 감지가 빗나가 track-player 를 불러오다 실패해도 expo-audio 로 넘어간다.
  */
 function loadEngine(): Engine {
+  // 웹: <audio> + hls.js (engine.browser.ts)
+  if (Platform.OS === 'web') return require('./engine.browser').default;
   if (!isExpoGo) {
     try {
       return require('./engine.trackplayer').default;
