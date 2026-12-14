@@ -11,6 +11,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'LIVE' }} />
       <Tabs.Screen name="schedule" options={{ title: '편성' }} />
+      <Tabs.Screen name="notices" options={{ title: '공지사항' }} />
       <Tabs.Screen name="my" options={{ title: '마이' }} />
     </Tabs>
   );

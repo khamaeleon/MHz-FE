@@ -17,7 +17,7 @@ type Menu = { href: Href; path: string; label: string; icon?: keyof typeof Ionic
 const MENUS: Menu[] = [
   { href: '/', path: '/', label: '라이브' }, // 아이콘 = 로고(assets/nav-live.png)
   { href: '/schedule', path: '/schedule', label: '편성표', icon: 'calendar-outline' },
-  { href: '/notices', path: '/notices', label: '공지사항', icon: 'megaphone-outline' },
+  { href: '/(tabs)/notices', path: '/notices', label: '공지사항', icon: 'megaphone-outline' },
   { href: '/my', path: '/my', label: 'MY', icon: 'person-outline' },
 ];
 const LIVE_LOGO = require('../../assets/nav-live.png');

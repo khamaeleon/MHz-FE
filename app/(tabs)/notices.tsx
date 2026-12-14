@@ -1,3 +1,5 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,41 +9,48 @@ import { useBottomBarSpace } from '../../src/components/BottomBar';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { colors } from '../../src/theme';
 
-/** 'YYYY.MM.DD' (KST) */
+/** 공지 날짜는 기기 시간대와 관계없이 한국 시간으로 표시한다. */
 function kstDay(iso: string) {
-  return new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 10).replaceAll('-', '.');
+  const time = Date.parse(iso);
+  return Number.isFinite(time)
+    ? new Date(time + 9 * 3600_000).toISOString().slice(0, 10).replaceAll('-', '.')
+    : '';
 }
 
-/** 공지사항 메뉴 (GET /notices: 고정 공지 먼저, 최신순). 맨 위 공지는 펼친 채로 보여 준다. 2026-12-14 마이 하위 화면 → 메뉴로 */
+/** FAQ와 같은 아코디언 목록. 중요 공지를 먼저, 그 안에서는 최신순으로 표시한다. */
 export default function NoticesScreen() {
   const bottomSpace = useBottomBarSpace();
   const { data, error, loading, reload } = useApi<Notice[]>(isApiConfigured ? 'notices' : null, getNotices, {
-    ttlMs: 5 * 60_000,
+    ttlMs: 0,
   });
-  const notices = data ?? [];
+  useFocusEffect(useCallback(() => {
+    if (isApiConfigured) void reload();
+    // reload は毎レンダー作り直されるため、画面に戻ったときだけ実行する。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []));
+  const notices = [...(data ?? [])].sort((a, b) =>
+    Number(b.is_pinned) - Number(a.is_pinned) || Date.parse(b.published_at) - Date.parse(a.published_at),
+  );
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenHeader title="공지사항" />
-      <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: bottomSpace + 16 }}>
         <ListState
           loading={loading && notices.length === 0}
-          error={notices.length === 0 ? error : null}
-          empty="아직 공지사항이 없어요."
+          error={notices.length === 0 ? (isApiConfigured ? error : '공지사항 서버에 연결할 수 없어요.') : null}
+          empty="아직 등록된 공지사항이 없어요."
           onRetry={reload}
         >
-          {notices.length > 0
-            ? notices.map((n, i) => (
-                <AccordionItem
-                  key={n.id}
-                  title={n.title}
-                  meta={kstDay(n.published_at)}
-                  badge={n.is_pinned ? '공지' : undefined}
-                  body={n.body}
-                  initiallyOpen={i === 0}
-                />
-              ))
-            : null}
+          {notices.length > 0 ? notices.map((notice) => (
+            <AccordionItem
+              key={notice.id}
+              title={notice.title}
+              meta={kstDay(notice.published_at)}
+              badge={notice.is_pinned ? '중요' : undefined}
+              body={notice.body}
+            />
+          )) : null}
         </ListState>
       </ScrollView>
     </SafeAreaView>
