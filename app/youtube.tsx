@@ -1,19 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
-import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { youtubeEmbedUrl, type YoutubeItem } from '../src/api/youtube';
 import { BackHeader } from '../src/components/BackHeader';
+import { YoutubePlayer } from '../src/components/YoutubePlayer';
 import { pause } from '../src/player/controller';
 import { colors, radius } from '../src/theme';
 
 /**
- * 유튜브 재생 화면 (뮤직 > 유튜브 카드에서 들어온다).
- * - 유튜브 공식 퍼가기 플레이어(MHz-BE /music/youtube/embed 페이지)를 WebView 로 띄운다.
+ * 유튜브 재생 화면 (AI 음원 카드에서 들어온다).
+ * - 유튜브 공식 퍼가기 플레이어(MHz-BE /music/youtube/embed 페이지)를 앱에서는 WebView, 웹에서는 iframe으로 띄운다.
  * - YouTube API 정책: 백그라운드 재생 금지 → 앱이 화면에서 내려가면(AppState) WebView 를 없애 소리를 끊는다.
  *   돌아오면 다시 띄운다(처음부터). 라디오 엔진·잠금화면 조작과는 상관없다.
  * - 라디오·뮤직 채널과 소리가 겹치지 않게 들어올 때 지금 재생을 멈춘다.
@@ -35,31 +34,13 @@ export default function YoutubeScreen() {
   const embedUrl = youtubeEmbedUrl(kind, id);
   const playerHeight = Math.round((width * 9) / 16);
 
-  const onNavigate = (req: ShouldStartLoadRequest) => {
-    const url = req.url;
-    // 우리 재생 페이지와 유튜브 퍼가기 플레이어(iframe)는 그대로, 그 밖(유튜브 본 사이트 등)은 밖에서 연다
-    if (url === embedUrl || url.startsWith('https://www.youtube.com/embed/') || url === 'about:blank') return true;
-    if (req.isTopFrame === false) return true;
-    void Linking.openURL(url).catch(() => undefined);
-    return false;
-  };
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <BackHeader title={params.title ? String(params.title) : 'YouTube'} />
       <View style={{ width, height: playerHeight, backgroundColor: '#000' }}>
         {active && id ? (
-          <WebView
-            source={{ uri: embedUrl }}
-            style={{ backgroundColor: '#000' }}
-            allowsInlineMediaPlayback
-            mediaPlaybackRequiresUserAction={false}
-            allowsFullscreenVideo
-            javaScriptEnabled
-            domStorageEnabled
-            setSupportMultipleWindows={false}
-            onShouldStartLoadWithRequest={onNavigate}
-          />
+          <YoutubePlayer url={embedUrl} />
         ) : (
           <View style={styles.paused}>
             <Text style={styles.pausedText}>앱으로 돌아오면 다시 재생돼요</Text>

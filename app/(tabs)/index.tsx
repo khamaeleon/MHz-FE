@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import {
+  Alert,
   BackHandler,
   FlatList,
   Platform,
@@ -9,7 +10,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  ToastAndroid,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -23,7 +23,7 @@ import { useInstationSongs, useMusicStatus } from '../../src/api/musicNow';
 import { useYoutubeItems } from '../../src/api/youtube';
 import { useAdAreas } from '../../src/ads/adSettings';
 import { AdSlot, refreshLiveAds } from '../../src/components/AdSlot';
-import { consumeLiveTabEntry, useBottomBarSpace } from '../../src/components/BottomBar';
+import { consumeLiveTabEntry, FAB_MARGIN, FAB_SIZE, useBottomBarSpace, useFabBottom } from '../../src/components/BottomBar';
 import { ChannelCard } from '../../src/components/ChannelCard';
 import {
   GROUPS,
@@ -127,7 +127,6 @@ const EMPTY_YOUTUBE: never[] = [];
 const MINI_SPACE = 64;
 
 /** 뒤로 버튼을 두 번 눌러 종료할 때 두 번째 누름까지 허용하는 시간 */
-const EXIT_BACK_MS = 2000;
 
 /**
  * LIVE 탭: 상단 플레이어 카드(지금 듣는 채널 — 라디오·뮤직 모두) + 대카테고리(라디오 | 뮤직) + 분류 칩 + 카드 목록.
@@ -154,6 +153,8 @@ export default function LiveScreen() {
   const live = useChannelsLive();
   const tick = useNowTick();
   const bottomSpace = useBottomBarSpace();
+  const playerBottom = useFabBottom();
+  const [miniHeight, setMiniHeight] = useState(MINI_SPACE);
 
   // 뮤직·AI음원모음 데이터는 그 대카테고리를 보고 있을 때만 받는다
   const isMusic = group === 'music';
@@ -173,21 +174,29 @@ export default function LiveScreen() {
     }, []),
   );
 
-  // Android: LIVE(첫 화면)에서 뒤로 버튼 → 아래에 안내, 2초 안에 한 번 더 누르면 앱 종료.
+  // Android: 홈에서 뒤로 버튼을 누르면 확인하고, '종료하기'를 선택했을 때만 종료한다.
   // 종료는 BackHandler.exitApp() → MainActivity.invokeDefaultOnBackPressed 가 finish → onDestroy 가 재생·알림·프로세스 정리
   // (plugins/withCloseAppOnTaskRemoved.js)
-  const lastBack = useRef(0);
+  const exitDialogOpen = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'android') return;
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        const now = Date.now();
-        if (now - lastBack.current < EXIT_BACK_MS) {
-          BackHandler.exitApp();
-        } else {
-          lastBack.current = now;
-          ToastAndroid.show("'뒤로' 버튼을 한 번 더 누르면 종료됩니다.", ToastAndroid.SHORT);
-        }
+        if (exitDialogOpen.current) return true;
+        exitDialogOpen.current = true;
+        const cancelExit = () => { exitDialogOpen.current = false; };
+        Alert.alert(
+          '앱을 종료할까요?',
+          '재생 중인 방송도 함께 종료돼요.',
+          [
+            { text: '취소', style: 'cancel', onPress: cancelExit },
+            { text: '종료하기', onPress: () => {
+              exitDialogOpen.current = false;
+              BackHandler.exitApp();
+            } },
+          ],
+          { cancelable: true, onDismiss: cancelExit },
+        );
         return true;
       });
       return () => sub.remove();
@@ -349,8 +358,8 @@ export default function LiveScreen() {
           ListFooterComponent={
             isMusic ? <Text style={styles.credit}>음악 제공: 인라이브</Text> : isAi ? <Text style={styles.credit}>YouTube 공식 플레이어로 재생</Text> : undefined
           }
-          // 스크롤하면 탭바 위에 작은 재생 바가 뜨므로 그만큼 더 띄운다
-          contentContainerStyle={[styles.list, { paddingBottom: bottomSpace + MINI_SPACE }]}
+          // 나란히 놓인 하단 플레이어와 메뉴에 마지막 항목이 가리지 않도록 여백을 둔다.
+          contentContainerStyle={[styles.list, { paddingBottom: Math.max(bottomSpace, playerBottom + miniHeight + 16) }]}
           renderItem={renderItem}
           initialNumToRender={8}
           // Android FlatList 기본값(true)은 화면 밖 칸을 뷰 트리에서 떼어 둔다. 그 사이에 AdMob 네이티브 광고가 연결을
@@ -363,11 +372,12 @@ export default function LiveScreen() {
             <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(120)} style={styles.sticky}>
               {filters}
             </Animated.View>
-            {/* 아래: 탭바 바로 위에 작은 재생 바 (엄지가 닿는 자리, 음악 앱처럼) */}
+            {/* 아래: 네비게이션 버튼 왼쪽에 작은 재생 바를 나란히 배치한다. */}
             <Animated.View
               entering={FadeIn.duration(150)}
               exiting={FadeOut.duration(120)}
-              style={[styles.mini, { bottom: bottomSpace - 8 }]}
+              onLayout={(event) => setMiniHeight(event.nativeEvent.layout.height)}
+              style={[styles.mini, { bottom: playerBottom + Math.max(0, (FAB_SIZE - miniHeight) / 2) }]}
             >
               <LiveHeroCompact channel={hero} live={heroLive} tick={tick} subtitle={heroLine} />
             </Animated.View>
@@ -399,7 +409,7 @@ const styles = StyleSheet.create({
   mini: {
     position: 'absolute',
     left: 16,
-    right: 16,
+    right: FAB_MARGIN + FAB_SIZE + 12,
     borderRadius: radius.box,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
