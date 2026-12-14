@@ -89,7 +89,7 @@ export default function MyScreen() {
         {/*</Section>*/}
 
         <Section title="지원">
-          <LinkRow label="공지사항" onPress={() => router.navigate('/(tabs)/notices')} />
+          <LinkRow label="공지사항" onPress={() => router.navigate({ pathname: '/(tabs)/notices', params: { from: 'my' } })} />
           <LinkRow label="FAQ" onPress={() => router.push('/faq')} />
           <LinkRow label="1:1 문의" onPress={openSupportMail} />
           <LinkRow label="약관 및 정책" onPress={() => router.push('/policies')} />

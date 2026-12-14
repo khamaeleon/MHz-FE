@@ -5,10 +5,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 
 /** 마이 탭에서 들어가는 하위 화면(즐겨찾기·공지사항·FAQ·약관)의 뒤로 가기 헤더 */
-export function BackHeader({ title }: { title: string }) {
+export function BackHeader({ title, onBack = () => router.back() }: { title: string; onBack?: () => void }) {
   return (
     <View style={styles.header}>
-      <Pressable hitSlop={10} onPress={() => router.back()} accessibilityLabel="뒤로">
+      <Pressable hitSlop={10} onPress={onBack} accessibilityRole="button" accessibilityLabel="뒤로">
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </Pressable>
       <Text style={styles.title}>{title}</Text>

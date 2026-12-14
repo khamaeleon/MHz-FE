@@ -75,6 +75,10 @@ export function BottomBar() {
   const go = (m: Menu) => {
     setOpen(false);
     if (m.path === '/') enteredLiveFromTab = true;
+    if (m.path === '/notices') {
+      router.navigate({ pathname: '/(tabs)/notices', params: { from: 'menu' } });
+      return;
+    }
     router.navigate(m.href);
   };
 
