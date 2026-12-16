@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import { apiGet, isApiConfigured } from '../api/client';
 import { AD_UNITS } from './config';
+import { parsePreroll, prerollGroup, type PrerollSettings } from './prerollSettings';
 
 /**
  * 서버에서 바꿀 수 있는 광고 설정. 앱 시작 시 GET /config 를 한 번 읽는다(MHz-BE app_config 테이블).
@@ -47,6 +48,14 @@ export function audioAdUrl(mediaScriptNo: string): string {
 }
 
 let settings: AudioAdSettings = DEFAULT_AUDIO_AD_SETTINGS;
+let musicPreroll = parsePreroll(undefined);
+let asmrPreroll = parsePreroll(undefined);
+let youtubePreroll = parsePreroll(undefined);
+
+export function getPrerollSettings(channelId: string): PrerollSettings {
+  const group = prerollGroup(channelId);
+  return group === 'asmr' ? asmrPreroll : group === 'music' ? musicPreroll : group === 'youtube' ? youtubePreroll : settings.preroll;
+}
 let loading: Promise<void> | null = null;
 
 export function getAudioAdSettings(): AudioAdSettings {
@@ -55,7 +64,8 @@ export function getAudioAdSettings(): AudioAdSettings {
 
 /** 이 채널의 채널 재생 전 광고 지면 ID (채널별 값이 없으면 기본 지면) */
 export function prerollMediaScriptNo(channelId: string): string {
-  return settings.preroll.channels[channelId] ?? settings.preroll.mediaScriptNo;
+  const slot = getPrerollSettings(channelId);
+  return slot.channels[channelId] ?? slot.mediaScriptNo;
 }
 
 /** AdMob 광고 단위 ID (이 기기 플랫폼 것). 기본값은 config.ts 의 AD_UNITS */
@@ -139,6 +149,10 @@ export function loadAdSettings(): Promise<void> {
   loading ??= apiGet<Raw>('/config')
     .then((cfg) => {
       settings = parse(cfg.audio_ads);
+      musicPreroll = parsePreroll(isObj(cfg.music_audio_ads) ? cfg.music_audio_ads.preroll : undefined);
+      // ASMR 분리 전 서버에서는 기존 뮤직 설정을 이어받는다.
+      asmrPreroll = isObj(cfg.asmr_audio_ads) ? parsePreroll(cfg.asmr_audio_ads.preroll) : musicPreroll;
+      youtubePreroll = parsePreroll(isObj(cfg.youtube_audio_ads) ? cfg.youtube_audio_ads.preroll : undefined);
       adUnits = parseAdUnits(cfg.admob_units);
       useAdAreaStore.setState(parseAdAreas(cfg.admob_units));
     })

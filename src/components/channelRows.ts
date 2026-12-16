@@ -19,13 +19,14 @@ export type Row =
   | { kind: 'section'; key: string; title: string; note?: string; action?: { label: string; onPress: () => void } }
   | { kind: 'empty'; key: string; text: string; onRetry?: () => void };
 
-/** 대카테고리: 지상파 라디오 | Music | AI 음원 List | ASMR (2026-12-14, ASMR 은 뮤직에서 분리) */
-export type Group = 'radio' | 'music' | 'ai' | 'asmr';
+/** 대카테고리: 지상파 라디오 | Music | AI 음원 List | 즐겨찾기 | ASMR (2026-12-14 ASMR 분리, 12-16 즐겨찾기 추가) */
+export type Group = 'radio' | 'music' | 'ai' | 'favorites' | 'asmr';
 
 export const GROUPS: { id: Group; label: string; badge?: 'LIVE' | 'HOT' }[] = [
   { id: 'radio', label: '지상파 라디오', badge: 'LIVE' },
   { id: 'music', label: 'Music' },
   { id: 'ai', label: 'AI 음원 List', badge: 'HOT' },
+  { id: 'favorites', label: '즐겨찾기' },
   { id: 'asmr', label: 'ASMR' },
 ];
 
@@ -167,6 +168,34 @@ export function asmrRows(args: { songs: Record<string, string | null>; showAds: 
     .map<Cell>((channel) => ({ kind: 'channel', key: channel.id, channel, subtitle: args.songs[channel.id] ?? '24시간 방송' }));
   const rows: Row[] = [];
   pushPairs(rows, withAds(stations, adPositions(stations.length, false), args.showAds));
+  return rows;
+}
+
+/**
+ * 즐겨찾기: 별을 누른 채널(라디오·뮤직·ASMR)을 추가한 순서대로. 즐겨찾기 화면(app/favorites.tsx)과 같은 기준으로
+ * 어드민에서 끈 라디오 채널·숨긴 인스테이션, 지금 방송하지 않는 라이브 방송국은 빠진다.
+ */
+export function favoriteRows(args: {
+  favorites: string[];
+  channels: Channel[];
+  live: Map<string, ChannelLive>;
+  liveRooms: LiveChannel[];
+  songs: Record<string, string | null>;
+  showAds: boolean;
+}): Row[] {
+  const { favorites, channels, live, liveRooms, songs, showAds } = args;
+  const stations = visibleInstation();
+  const cells = favorites.flatMap<Cell>((id) => {
+    const radio = channels.find((c) => c.id === id);
+    if (radio) return [{ kind: 'channel', key: id, channel: radio, now: live.get(id)?.now ?? null }];
+    const station = stations.find((c) => c.id === id);
+    if (station) return [{ kind: 'channel', key: id, channel: station, subtitle: songs[id] ?? '24시간 방송' }];
+    const room = liveRooms.find((l) => l.channel.id === id);
+    return room ? [{ kind: 'channel', key: id, channel: room.channel, subtitle: liveSubtitle(room) }] : [];
+  });
+  if (!cells.length) return [{ kind: 'empty', key: 'e-fav', text: favorites.length ? '즐겨찾기한 채널이 지금은 방송하지 않아요' : '채널 카드의 별을 눌러 즐겨찾기를 추가해 보세요' }];
+  const rows: Row[] = [];
+  pushPairs(rows, withAds(cells, adPositions(cells.length, false), showAds));
   return rows;
 }
 

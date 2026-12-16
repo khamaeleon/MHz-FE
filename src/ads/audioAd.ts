@@ -1,13 +1,14 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { AppState, Platform } from 'react-native';
 
-import { audioAdUrl, getAudioAdSettings, prerollMediaScriptNo } from './adSettings';
+import { audioAdUrl, getAudioAdSettings, getPrerollSettings, prerollMediaScriptNo } from './adSettings';
+import { canPlayPreroll } from './prerollSettings';
 import { parseVastAudio, type AudioAd } from './vast';
 
 /**
  * 오디오 광고 (oaple DSP, VAST 3.0 XML). 두 가지 자리가 있다.
  * - 시작 광고: 앱 실행 시 1회 (playLaunchAudioAd)
- * - 채널 재생 전 광고(프리롤): 사용자가 채널을 고르면 라디오보다 먼저 (playPrerollAudioAd). 횟수 제한은 prerollAllowed()
+ * - 채널 재생 전 광고(프리롤): 사용자가 채널을 고르면 라디오보다 먼저 (playPrerollAudioAd). 횟수 제한은 prerollAllowed(channelId)
  * 광고 지면 ID·켜고 끄기·횟수 제한은 adSettings.ts (서버 /config 의 audio_ads 로 바꿀 수 있음).
  *
  * 공통 흐름: 1) 광고 API 호출 → 2) 실제로 소리가 나기 시작하면 Impression URL 을 한 번 호출
@@ -80,7 +81,10 @@ AppState.addEventListener('change', (state) => {
 });
 
 /** 받는 중이거나 재생 중인 광고를 멈추고 정리한다 */
-export function stopAudioAd() {
+export function getAudioAdSession(): number { return session; }
+
+export function stopAudioAd(expectedSession?: number) {
+  if (expectedSession !== undefined && expectedSession !== session) return;
   session += 1;
   activeKind = null;
   clearTimers();
@@ -130,7 +134,7 @@ async function playAudioAd(url: string, kind: AudioAdKind): Promise<boolean> {
     let started = false;
     const limitMs = ad.durationSec ? ad.durationSec * 1000 : null;
     // 안전장치: Duration 이 있으면 그보다 조금 더, 없으면 MAX_PLAY_MS
-    timers.push(setTimeout(stopAudioAd, limitMs ? limitMs + 15_000 : MAX_PLAY_MS));
+    timers.push(setTimeout(() => stopAudioAd(), limitMs ? limitMs + 15_000 : MAX_PLAY_MS));
     finish = () => resolve(started);
 
     /** 실제 재생이 시작된 시점부터 Duration 만큼 재생하고, 끝나기 직전 페이드아웃 */
@@ -148,7 +152,7 @@ async function playAudioAd(url: string, kind: AudioAdKind): Promise<boolean> {
           ),
         );
       }
-      timers.push(setTimeout(stopAudioAd, limitMs));
+      timers.push(setTimeout(() => stopAudioAd(), limitMs));
     };
 
     try {
@@ -185,16 +189,15 @@ export function playLaunchAudioAd(): Promise<boolean> {
 
 /**
  * 지금 채널 재생 전 광고를 틀어도 되는지. 꺼져 있거나,
- * 직전 프리롤이 끝난 지 minIntervalSec(기본 10초)이 안 지났으면 false → 바로 라디오를 튼다.
+ * 어느 탭에서든 직전 프리롤이 끝난 지 해당 탭의 minIntervalSec이 안 지났으면 false.
  */
-export function prerollAllowed(): boolean {
-  const { preroll } = getAudioAdSettings();
-  if (!preroll.enabled) return false;
-  return Date.now() - lastPrerollEndedAt >= preroll.minIntervalSec * 1000;
+export function prerollAllowed(channelId: string): boolean {
+  return canPlayPreroll(getPrerollSettings(channelId), lastPrerollEndedAt, Date.now());
 }
 
-/** 채널 재생 전 광고 (controller 가 사용자가 채널을 골랐을 때 prerollAllowed() 확인 후 부른다). 지면은 채널별 설정 */
+/** 채널 재생 전 광고 (controller 가 사용자가 채널을 골랐을 때 prerollAllowed(channelId) 확인 후 부른다). 지면은 채널별 설정 */
 export function playPrerollAudioAd(channelId: string): Promise<boolean> {
+  if (!prerollAllowed(channelId)) return Promise.resolve(false);
   return playAudioAd(audioAdUrl(prerollMediaScriptNo(channelId)), 'preroll').then((played) => {
     // 실제로 재생한 광고만 횟수 제한에 센다(못 받거나 실패한 경우는 다음 선택 때 다시 시도)
     if (played) lastPrerollEndedAt = Date.now();

@@ -1,13 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { youtubeEmbedUrl, type YoutubeItem } from '../src/api/youtube';
 import { BackHeader } from '../src/components/BackHeader';
 import { YoutubePlayer } from '../src/components/YoutubePlayer';
-import { pause } from '../src/player/controller';
+import { cellularAllowed, pause } from '../src/player/controller';
+import { loadAdSettingsWithin } from '../src/ads/adSettings';
+import { getAudioAdSession, playPrerollAudioAd, prerollAllowed, stopAudioAd } from '../src/ads/audioAd';
+import { youtubeAdChannelId } from '../src/ads/prerollSettings';
 import { colors, radius } from '../src/theme';
 
 /**
@@ -25,11 +28,48 @@ export default function YoutubeScreen() {
   const { width } = useWindowDimensions();
   const [active, setActive] = useState(AppState.currentState === 'active');
 
+  const adChannelId = youtubeAdChannelId(kind, id);
+  const [readyId, setReadyId] = useState<string | null>(null);
+  const [adVisible, setAdVisible] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const ownedSession = useRef<number | undefined>(undefined);
+
   useEffect(() => {
-    void pause();
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
   }, []);
+
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    setReadyId(null);
+    setAdVisible(false);
+    setBlocked(false);
+    const prepare = async () => {
+      await pause();
+      if (!alive) return;
+      if (!(await cellularAllowed())) { if (alive) setBlocked(true); return; }
+      await loadAdSettingsWithin(1500);
+      if (!alive || !id) return;
+      if (prerollAllowed(adChannelId) && AppState.currentState === 'active') {
+        setAdVisible(true);
+        const playing = playPrerollAudioAd(adChannelId);
+        ownedSession.current = getAudioAdSession();
+        await playing;
+        if (alive) ownedSession.current = undefined;
+      }
+      if (alive) { setAdVisible(false); setReadyId(adChannelId); }
+    };
+    void prepare().catch(() => {
+      if (alive) { setAdVisible(false); setReadyId(adChannelId); }
+    });
+    return () => {
+      alive = false;
+      setReadyId(null);
+      setAdVisible(false);
+      if (ownedSession.current !== undefined) stopAudioAd(ownedSession.current);
+      ownedSession.current = undefined;
+    };
+  }, [adChannelId, id]));
 
   const embedUrl = youtubeEmbedUrl(kind, id);
   const playerHeight = Math.round((width * 9) / 16);
@@ -38,15 +78,28 @@ export default function YoutubeScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <BackHeader title={params.title ? String(params.title) : 'YouTube'} />
-      <View style={{ width, height: playerHeight, backgroundColor: '#000' }}>
-        {active && id ? (
-          <YoutubePlayer url={embedUrl} />
-        ) : (
-          <View style={styles.paused}>
-            <Text style={styles.pausedText}>앱으로 돌아오면 다시 재생돼요</Text>
-          </View>
-        )}
-      </View>
+      {adVisible ? (
+        <View style={[styles.ad, { minHeight: playerHeight }]}>
+          <Text style={styles.adLabel}>광고</Text>
+          <Ionicons name="volume-high-outline" size={32} color={colors.text} />
+          <Text style={styles.title}>오디오 광고 재생 중</Text>
+          <Text style={styles.pausedText}>광고가 끝나면 선택한 콘텐츠로 이동해요.</Text>
+          <Pressable accessibilityRole="button" onPress={() => {
+            if (ownedSession.current !== undefined) stopAudioAd(ownedSession.current);
+          }} style={styles.skip}><Text style={styles.title}>건너뛰기</Text></Pressable>
+        </View>
+      ) : (
+        <View style={{ width, height: playerHeight, backgroundColor: '#000' }}>
+          {active && id && readyId === adChannelId ? (
+            <YoutubePlayer url={embedUrl} />
+          ) : (
+            <View style={styles.paused}>
+              {!blocked && active && <ActivityIndicator color={colors.primary} />}
+              <Text style={styles.pausedText}>{blocked ? '셀룰러 데이터 재생 설정을 확인해 주세요.' : active ? '재생을 준비하고 있어요.' : '앱으로 돌아오면 다시 재생돼요'}</Text>
+            </View>
+          )}
+        </View>
+      )}
 
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={2}>
@@ -65,6 +118,9 @@ export default function YoutubeScreen() {
 }
 
 const styles = StyleSheet.create({
+  ad: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: colors.surface },
+  adLabel: { color: colors.textSecondary, fontSize: 12 },
+  skip: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface2 },
   screen: { flex: 1, backgroundColor: colors.bg },
   paused: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   pausedText: { color: colors.textSecondary, fontSize: 13 },

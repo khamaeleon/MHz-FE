@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 
+import { applyChannelOrder } from './channelOrder';
 import { CHANNELS, type Channel } from './channels';
 import { getLiveChannel, isInstationHidden, isLiveChannelId, isMusicChannelId } from './musicChannels';
 
@@ -10,14 +11,14 @@ import { getLiveChannel, isInstationHidden, isLiveChannelId, isMusicChannelId } 
  * 아직 못 받았거나 서버 오류면 null → 앱의 채널을 전부 보여 준다.
  * 꺼진 채널은 목록·검색·편성 탭·즐겨찾기·이전/다음에서 빠진다. 이미 듣고 있던 재생은 끊지 않는다.
  */
-const useActiveStore = create<{ ids: Set<string> | null }>(() => ({ ids: null }));
+const useActiveStore = create<{ ids: Set<string> | null; order: string[] }>(() => ({ ids: null, order: [] }));
 
 export function setActiveChannelIds(ids: string[]) {
   // 빈 응답(서버 DB 문제 등)으로 채널이 모두 사라지지 않게 무시한다
   if (ids.length === 0) return;
   const prev = useActiveStore.getState().ids;
-  if (prev && prev.size === ids.length && ids.every((id) => prev.has(id))) return;
-  useActiveStore.setState({ ids: new Set(ids) });
+  if (prev && useActiveStore.getState().order.join('|') === ids.join('|')) return;
+  useActiveStore.setState({ ids: new Set(ids), order: ids });
 }
 
 export function isChannelActive(id: string): boolean {
@@ -30,13 +31,13 @@ export function isChannelActive(id: string): boolean {
   return !ids || ids.has(id);
 }
 
-/** 앱 채널 목록 중 켜진 것만 (순서는 channels.ts 그대로) */
+/** 앱 채널 목록 중 켜진 것만 서버에서 정한 순서대로 */
 export function activeChannels(): Channel[] {
   const ids = useActiveStore.getState().ids;
-  return ids ? CHANNELS.filter((c) => ids.has(c.id)) : CHANNELS;
+  return ids ? applyChannelOrder(CHANNELS.filter((c) => ids.has(c.id)), useActiveStore.getState().order, (c) => c.id) : CHANNELS;
 }
 
 export function useActiveChannels(): Channel[] {
-  const ids = useActiveStore((s) => s.ids);
-  return useMemo(() => (ids ? CHANNELS.filter((c) => ids.has(c.id)) : CHANNELS), [ids]);
+  const { ids, order } = useActiveStore();
+  return useMemo(() => ids ? applyChannelOrder(CHANNELS.filter((c) => ids.has(c.id)), order, (c) => c.id) : CHANNELS, [ids, order]);
 }

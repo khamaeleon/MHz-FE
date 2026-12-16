@@ -68,7 +68,7 @@ async function start(id: string, { fromUser = false, isRetry = false, preroll = 
   // 횟수 제한(직전 광고가 끝나고 10초 안 등, prerollAllowed)에 걸리면 광고 없이 바로 튼다
   /** Android: 광고 동안 소리 없이 미리 틀어 둔 라디오 */
   let mutedRadio: Promise<void> | null = null;
-  if (preroll && adKind !== 'launch' && (joinPreroll || prerollAllowed())) {
+  if (preroll && adKind !== 'launch' && (joinPreroll || prerollAllowed(id))) {
     if (MUTED_RADIO_DURING_AD) {
       await setStreamVolume(0).catch(() => undefined);
       if (seq !== requestSeq) return;

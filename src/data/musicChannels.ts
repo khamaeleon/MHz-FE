@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { applyChannelOrder } from './channelOrder';
 import type { Channel } from './channels';
 
 /**
@@ -64,12 +65,12 @@ export const MUSIC_CHANNELS: Channel[] = DEFS.map(([seq, port, img, name, shortN
  * 어드민 '뮤직 채널' 탭에서 끈 인스테이션 채널(MHz-BE GET /music/settings — src/api/musicLive.ts 가 넣는다).
  * 아직 못 받았으면 빈 집합 → 전부 보인다.
  */
-const useHiddenInstation = create<{ ids: Set<string> }>(() => ({ ids: new Set() }));
+const useHiddenInstation = create<{ ids: Set<string>; musicOrder: string[]; asmrOrder: string[]; version: number }>(() => ({ ids: new Set(), musicOrder: [], asmrOrder: [], version: 0 }));
 
 export function setHiddenInstation(ids: string[]) {
   const prev = useHiddenInstation.getState().ids;
   if (prev.size === ids.length && ids.every((id) => prev.has(id))) return;
-  useHiddenInstation.setState({ ids: new Set(ids) });
+  useHiddenInstation.setState((s) => ({ ids: new Set(ids), version: s.version + 1 }));
 }
 
 export function isInstationHidden(id: string): boolean {
@@ -77,14 +78,24 @@ export function isInstationHidden(id: string): boolean {
 }
 
 /** 앱에 보여 줄 인스테이션 채널(어드민에서 끈 채널 제외) */
-export function visibleInstation(): Channel[] {
-  const hidden = useHiddenInstation.getState().ids;
-  return hidden.size ? MUSIC_CHANNELS.filter((c) => !hidden.has(c.id)) : MUSIC_CHANNELS;
+export function setMusicChannelOrder(music: string[], asmr: string[]) {
+  const state = useHiddenInstation.getState();
+  if (JSON.stringify([state.musicOrder, state.asmrOrder]) === JSON.stringify([music, asmr])) return;
+  useHiddenInstation.setState({ musicOrder: music, asmrOrder: asmr, version: state.version + 1 });
 }
 
-/** 숨김 목록이 바뀌면 다시 그리게 하는 구독용 */
-export function useHiddenInstationVersion(): Set<string> {
-  return useHiddenInstation((s) => s.ids);
+export function visibleInstation(): Channel[] {
+  const { ids, musicOrder, asmrOrder } = useHiddenInstation.getState();
+  const visible = MUSIC_CHANNELS.filter((c) => !ids.has(c.id));
+  return [
+    ...applyChannelOrder(visible.filter((c) => musicCategory(c.id) !== 'asmr'), musicOrder, (c) => c.id),
+    ...applyChannelOrder(visible.filter((c) => musicCategory(c.id) === 'asmr'), asmrOrder, (c) => c.id),
+  ];
+}
+
+/** 숨김이나 정렬 변경 시 화면을 다시 그린다. */
+export function useHiddenInstationVersion(): number {
+  return useHiddenInstation((s) => s.version);
 }
 
 const CATEGORY_BY_ID = new Map(DEFS.map(([seq, , , , , category]) => [`inlive-${seq}`, category]));

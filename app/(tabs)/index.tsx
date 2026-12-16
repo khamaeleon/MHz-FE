@@ -33,6 +33,7 @@ import {
   radioRows,
   aiRows,
   asmrRows,
+  favoriteRows,
   type Group,
   type MusicCategoryId,
   type Row,
@@ -79,7 +80,7 @@ function Chips<T extends string>({
 }
 
 /**
- * 대카테고리: 지상파 라디오(LIVE) | Music | AI 음원 ˅ List(HOT) | ASMR — 사이에 얇은 세로 구분선,
+ * 대카테고리: 지상파 라디오(LIVE) | Music | AI 음원 ˅ List(HOT) | 즐겨찾기 | ASMR — 사이에 얇은 세로 구분선,
  * 글자 오른쪽 위에 빨간 배지. 고른 것은 흰 글자, 나머지는 회색. 좁은 화면에서는 옆으로 밀린다.
  */
 function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => void }) {
@@ -160,9 +161,12 @@ export default function LiveScreen() {
   const isMusic = group === 'music';
   const isAi = group === 'ai';
   const isAsmr = group === 'asmr';
+  const isFavorites = group === 'favorites';
+  const favorites = usePrefs((s) => s.favorites);
   const liveRooms = useLiveRooms();
-  const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic);
-  const songs = useInstationSongs(isMusic || isAsmr);
+  // 즐겨찾기에는 인스테이션·라이브 방송국도 있어서 뮤직 데이터를 같이 받는다
+  const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic || isAsmr || isFavorites, isMusic || isFavorites);
+  const songs = useInstationSongs(isMusic || isAsmr || isFavorites);
   const hiddenInstation = useHiddenInstationVersion(); // 어드민에서 끈 인스테이션이 바뀌면 다시 그린다
   const youtube = useYoutubeItems(isAi);
 
@@ -213,6 +217,8 @@ export default function LiveScreen() {
         ? aiRows({ youtube: youtubeItems, loading: youtube.loading, error: youtube.error, reload: reloadYoutube })
         : isAsmr
         ? asmrRows({ songs, showAds: adAreas.liveNative })
+        : isFavorites
+        ? favoriteRows({ favorites, channels: all, live, liveRooms, songs, showAds: adAreas.liveNative })
         : isMusic
         ? musicRows({
             categoryId: musicCategoryId,
@@ -227,7 +233,7 @@ export default function LiveScreen() {
         : radioRows({ channels: all, categoryId, live, showAds: adAreas.liveNative }),
     // reloadYoutube 는 매번 새 함수라 넣지 않는다(목록이 계속 다시 만들어지지 않게)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isAi, isAsmr, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
+    [isAi, isAsmr, isFavorites, favorites, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
   );
   const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 
@@ -263,12 +269,12 @@ export default function LiveScreen() {
               />
             )}
           </>
-        ) : isAi || isAsmr ? null : (
+        ) : isAi || isAsmr || isFavorites ? null : (
           <Chips items={CATEGORIES} value={categoryId} onChange={setCategoryId} />
         )}
       </View>
     ),
-    [group, isMusic, isAi, isAsmr, musicCategoryId, tags, liveTag, categoryId],
+    [group, isMusic, isAi, isAsmr, isFavorites, musicCategoryId, tags, liveTag, categoryId],
   );
 
   // 아래 값들은 바뀔 때만 새로 만든다. 매번 새로 만들면 목록이 카드 전체를 다시 그려서 터치가 늦어진다
