@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
@@ -143,21 +144,49 @@ function parseAdUnits(raw: unknown): AdUnits {
   };
 }
 
-/** 앱 시작 시 1회 서버 설정을 읽는다. 실패하면 기본값 그대로. 여러 번 불러도 요청은 한 번 */
+function apply(cfg: Raw) {
+  settings = parse(cfg.audio_ads);
+  musicPreroll = parsePreroll(isObj(cfg.music_audio_ads) ? cfg.music_audio_ads.preroll : undefined);
+  // ASMR 분리 전 서버에서는 기존 뮤직 설정을 이어받는다.
+  asmrPreroll = isObj(cfg.asmr_audio_ads) ? parsePreroll(cfg.asmr_audio_ads.preroll) : musicPreroll;
+  youtubePreroll = parsePreroll(isObj(cfg.youtube_audio_ads) ? cfg.youtube_audio_ads.preroll : undefined);
+  adUnits = parseAdUnits(cfg.admob_units);
+  useAdAreaStore.setState(parseAdAreas(cfg.admob_units));
+}
+
+/** 지난 실행에서 받은 /config 를 기기에 저장해 두고, 다음 실행 때 서버 응답을 기다리지 않고 바로 쓴다(인트로 광고를 바로 시작하려고) */
+const CACHE_KEY = 'mhz-ad-config';
+let fresh = false; // 이번 실행에서 서버 값을 받았는지
+
+/** 앱 시작 시 1회 서버 설정을 읽는다. 실패하면 기본값(또는 지난 실행 값) 그대로. 여러 번 불러도 요청은 한 번 */
 export function loadAdSettings(): Promise<void> {
   if (!isApiConfigured) return Promise.resolve();
   loading ??= apiGet<Raw>('/config')
     .then((cfg) => {
-      settings = parse(cfg.audio_ads);
-      musicPreroll = parsePreroll(isObj(cfg.music_audio_ads) ? cfg.music_audio_ads.preroll : undefined);
-      // ASMR 분리 전 서버에서는 기존 뮤직 설정을 이어받는다.
-      asmrPreroll = isObj(cfg.asmr_audio_ads) ? parsePreroll(cfg.asmr_audio_ads.preroll) : musicPreroll;
-      youtubePreroll = parsePreroll(isObj(cfg.youtube_audio_ads) ? cfg.youtube_audio_ads.preroll : undefined);
-      adUnits = parseAdUnits(cfg.admob_units);
-      useAdAreaStore.setState(parseAdAreas(cfg.admob_units));
+      fresh = true;
+      apply(cfg);
+      AsyncStorage.setItem(CACHE_KEY, JSON.stringify(cfg)).catch(() => undefined);
     })
     .catch(() => undefined);
   return loading;
+}
+
+/**
+ * 인트로 광고용: 서버 요청을 바로 시작하고, 지난 실행에서 저장해 둔 값이 있으면 그걸 먼저 적용해
+ * 서버를 짧게(0.3초)만 기다린다. 처음 설치처럼 저장된 값이 없으면 지금처럼 최대 1.5초 기다린다.
+ * (어드민에서 바꾼 값이 서버에서 0.3초 안에 안 오면 그 실행은 지난 값, 다음 실행부터 새 값)
+ */
+export async function loadAdSettingsForLaunch(): Promise<void> {
+  const request = loadAdSettings();
+  let cached: Raw | null = null;
+  try {
+    const raw = await AsyncStorage.getItem(CACHE_KEY);
+    cached = raw ? (JSON.parse(raw) as Raw) : null;
+  } catch {
+    cached = null;
+  }
+  if (cached && isObj(cached) && !fresh) apply(cached);
+  await Promise.race([request, new Promise<void>((r) => setTimeout(r, cached ? 300 : 1500))]);
 }
 
 /** 설정을 기다리되 ms 를 넘기면 기본값으로 진행 */

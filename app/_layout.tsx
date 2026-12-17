@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { playLaunchAudioAd } from '../src/ads/audioAd';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
-import { loadAdSettingsWithin } from '../src/ads/adSettings';
+import { loadAdSettingsForLaunch, loadAdSettingsWithin } from '../src/ads/adSettings';
 import { activeChannels, isChannelActive } from '../src/data/activeChannels';
 import { initAds } from '../src/ads/init';
 import { isPreview, startPreviewListener } from '../src/preview';
@@ -30,6 +30,17 @@ export const unstable_settings = { initialRouteName: '(tabs)' };
 /** 시작 광고를 재생할 때 스플래시를 보여 주는 시간 (앱 시작부터) */
 const SPLASH_SHOW_MS = 7000;
 const appStartedAt = Date.now();
+
+/**
+ * 시작 오디오 광고(인트로, 1회)는 앱 JS 가 뜨자마자 시작한다 — 스플래시가 켜질 때 바로 들리게.
+ * 예전에는 기기 설정 읽기·플레이어 준비가 끝난 뒤 서버 광고 설정을 최대 1.5초 기다리고 나서야 광고를 받아
+ * 정지 스플래시 → 움직이는 스플래시가 한참 지난 뒤에 소리가 났다. 이제 그 준비와 나란히 진행하고,
+ * 광고 설정은 지난 실행 값을 바로 쓴다(src/ads/adSettings.ts loadAdSettingsForLaunch).
+ * 어드민 미리보기(src/preview.ts)에서는 광고 없음.
+ */
+const launchAd: Promise<boolean> = isPreview
+  ? Promise.resolve(false)
+  : loadAdSettingsForLaunch().then(() => playLaunchAudioAd());
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
@@ -80,8 +91,7 @@ export default function RootLayout() {
 
       const splashTimer = setTimeout(hideSplash, Math.max(0, appStartedAt + SPLASH_SHOW_MS - Date.now()));
 
-      await loadAdSettingsWithin(1500);
-      const adDone = playLaunchAudioAd();
+      const adDone = launchAd; // 앱 시작과 함께 이미 시작했다(위 launchAd)
       // 광고가 없거나(꺼짐·못 받음) 실패해 끝났으면 바로 스플래시를 내린다
       adDone.then(() => {
         clearTimeout(splashTimer);
