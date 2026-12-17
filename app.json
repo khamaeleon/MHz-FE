@@ -10,7 +10,7 @@
     "backgroundColor": "#0E0E12",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourname.mhz",
+      "bundleIdentifier": "com.m6media.mhz",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -30,7 +30,7 @@
       }
     },
     "android": {
-      "package": "com.yourname.mhz",
+      "package": "com.m6media.mhz",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E0E12"
@@ -40,7 +40,12 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "versionCode": 16
+      "versionCode": 18,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -73,7 +78,7 @@
           "skAdNetworkItems": [
             "cstr6suwn9.skadnetwork"
           ],
-          "androidAppId": "ca-app-pub-3940256099942544~3347511713"
+          "androidAppId": "ca-app-pub-9915958496688455~8288222850"
         }
       ],
       [

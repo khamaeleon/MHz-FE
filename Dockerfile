@@ -6,6 +6,8 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+# postinstall(track-player 수정)이 npm ci 중에 돌기 때문에 먼저 넣는다
+COPY scripts/fix-track-player.mjs scripts/
 RUN npm ci --no-audit --no-fund
 
 COPY . .

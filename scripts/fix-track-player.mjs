@@ -59,7 +59,7 @@ src = out + src.slice(last);
 
 // 2) Bundle? → ?.let
 let fixedBundle = 0;
-src = src.replace(/Arguments\.fromBundle\((musicService\.tracks\[[^\]]+\]\.originalItem)\)/g, (_m, expr) => {
+src = src.replace(/Arguments\.fromBundle\(\s*(musicService\.tracks\[[^\]]+\]\.originalItem)\s*\)/g, (_m, expr) => {
   fixedBundle++;
   return `${expr}?.let { Arguments.fromBundle(it) }`;
 });

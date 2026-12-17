@@ -3,9 +3,9 @@ import { Platform } from 'react-native';
 
 /**
  * 고객 문의 메일 주소.
- * TODO: 실제 고객센터 주소로 바꾼다(정해지기 전까지는 임시값이라 메일이 가지 않는다).
+ * 2026-12-17 개발자 개인 메일로 임시 지정. 고객센터 주소가 생기면 여기와 public/privacy/index.html 을 같이 바꾼다.
  */
-export const SUPPORT_EMAIL = 'support@example.com';
+export const SUPPORT_EMAIL = 'ytkim.develop@gmail.com';
 
 export const appVersion = Constants.expoConfig?.version ?? '-';
 

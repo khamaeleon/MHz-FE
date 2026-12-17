@@ -52,6 +52,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "postinstall": "node scripts/fix-track-player.mjs",
     "start": "expo start",
     "android": "node scripts/sync-app-icons.mjs android && expo run:android",
     "ios": "node scripts/sync-app-icons.mjs ios && expo run:ios",
@@ -61,7 +62,9 @@
     "test": "node --test tests/",
     "version:set": "node scripts/set-version.mjs",
     "apk": "node scripts/build-apk.mjs",
-    "icons:sync": "node scripts/sync-app-icons.mjs"
+    "icons:sync": "node scripts/sync-app-icons.mjs",
+    "release:check": "node scripts/check-release.mjs",
+    "eas-build-pre-install": "node scripts/check-release.mjs"
   },
   "private": true
 }
