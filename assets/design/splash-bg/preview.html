@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>스플래시 시안 미리보기 (배경: Codex 생성)</title>
+<style>
+  body { margin: 0; padding: 24px; background: #202028; color: #fff; font-family: -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  p.lead { margin: 0 0 20px; color: #A0A0AE; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 240px)); gap: 20px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  .card button { background: #34343F; color: #fff; border: 0; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .card p { color: #A0A0AE; font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+  .phone { position: relative; aspect-ratio: 9 / 19.5; border-radius: 28px; overflow: hidden; background: #000 center / cover no-repeat; display: flex; align-items: center; justify-content: center; }
+  .logo { width: 56%; position: relative; z-index: 3; }
+  .white { filter: brightness(0) invert(1); }
+
+  /* 1. 밤하늘 + 주파수 튜닝 */
+  .dial { position: absolute; left: 8%; right: 8%; bottom: 16%; height: 44px; z-index: 2; }
+  /* 바늘 위치·로고 선명도는 아래 스크립트(tuner)가 매 프레임 정한다: 채널 주파수에 가까울수록 선명 */
+  .needle { position: absolute; bottom: 0; width: 2px; height: 44px; background: #F0463C; left: 0; margin-left: -1px; }
+  .freq { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; z-index: 5; color: #9AA4E8; font-size: 13px; font-weight: 600; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+  .freq b { color: #fff; }
+  /* 채널이 맞으면: ON AIR 표시 + 로고는 그대로 두고, 전파 파동(고리 3개)이 계속 퍼진다 */
+  .onair { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); z-index: 5; background: #F0463C; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; opacity: 0; transition: opacity .25s; }
+  .lockring { position: absolute; width: 40%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #8C96FF; z-index: 2; opacity: 0; }
+  .locked .onair { opacity: 1; }
+  .locked .lockring { animation: lockring 2.4s ease-out infinite; }
+  @keyframes lockring { 0% { transform: scale(.6); opacity: .9 } 100% { transform: scale(2.8); opacity: 0 } }
+
+  /* 2. 브랜드 블루 + 비트 펄스 */
+  .ring { position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #fff; z-index: 2; opacity: 0; }
+  .run .ring { animation: ring 1.8s ease-out both; }
+  .run .beat { animation: beat 1s cubic-bezier(.3,1.5,.5,1) both; }
+  @keyframes ring { 0% { transform: scale(.4); opacity: .9 } 100% { transform: scale(3.4); opacity: 0 } }
+  @keyframes beat { 0% { transform: scale(.3); opacity: 0 } 40% { transform: scale(1.18); opacity: 1 } 55% { transform: scale(.94) } 70% { transform: scale(1.05) } 100% { transform: scale(1) } }
+
+  /* 3. 스펙트럼 + 이퀄라이저(로고가 아래에서 튀어 오름) */
+  .spec { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; display: flex; align-items: flex-end; gap: 3px; padding: 0 6px; z-index: 2; opacity: .55; }
+  .spec i { flex: 1; background: #4F5BFF; border-radius: 2px 2px 0 0; transform-origin: bottom; animation: spec 1.2s ease-in-out infinite; }
+  .run .rise { animation: rise 1.1s cubic-bezier(.3,1.4,.5,1) both; transform-origin: bottom; }
+  @keyframes spec { 0%, 100% { transform: scaleY(.25) } 50% { transform: scaleY(1) } }
+  @keyframes rise { 0% { transform: scaleY(0) } 35% { transform: scaleY(1.35) } 55% { transform: scaleY(.8) } 75% { transform: scaleY(1.08) } 100% { transform: scaleY(1) } }
+
+  /* 4. 오로라 + 파형이 로고로 */
+  .run.kb { animation: kb 8s ease-in-out infinite alternate; }
+  /* 출렁이는 파형: 가로 200% 사인 곡선을 계속 왼쪽으로 흘려(ripple) 물결치게 하고, 바깥(.wave)이 등장·진폭을 맡는다 */
+  .wave { position: absolute; left: 0; top: 50%; width: 200%; height: 56px; margin-top: -28px; z-index: 2; transform-origin: center; }
+  .wave svg { display: block; width: 100%; height: 100%; animation: ripple 1.1s linear infinite; }
+  .wave.w2 svg { animation-duration: 1.7s; animation-direction: reverse; }
+  .run .wave { animation: flow 2.4s ease-out both; }
+  .run .wave.w2 { animation-delay: .12s; }
+  @keyframes ripple { to { transform: translateX(-50%) } }
+  /* 로고 등장: 로고를 글자(조각) 6개로 잘라 하늘에서 하나씩 떨어져 통통 튀며 자리 잡게 한다. 다 모이면 한 번 숨 쉬듯 */
+  .drops { position: relative; width: 56%; aspect-ratio: 384 / 132; z-index: 3; }
+  .drops img { position: absolute; inset: 0; width: 100%; height: 100%; filter: brightness(0) invert(1); opacity: 0; transform-origin: bottom center; }
+  .run .drops img { animation: drop .75s cubic-bezier(.3,0,.6,1) both; }
+  .run .drops { animation: settle .6s 2.1s ease-out both; }
+  @keyframes drop {
+    0% { transform: translateY(-900%); opacity: 0 }
+    15% { opacity: 1 }
+    60% { transform: translateY(0) scaleY(.82) }
+    74% { transform: translateY(-14%) scaleY(1.04) }
+    88% { transform: translateY(0) scaleY(.96) }
+    100% { transform: translateY(0) scaleY(1); opacity: 1 }
+  }
+  @keyframes settle { 0% { transform: scale(1) } 40% { transform: scale(1.05) } 100% { transform: scale(1) } }
+  @keyframes kb { 0% { background-position: 25% 50% } 100% { background-position: 75% 50% } }
+  /* 왼쪽에서 크게 출렁이며 들어와 → 로고가 솟을 때 잦아들고 → 끝나도 옅게 계속 물결친다 */
+  @keyframes flow { 0% { transform: translateX(-100%) scaleY(.3); opacity: 1 } 35% { transform: translateX(0) scaleY(1.4) } 55% { transform: translateX(0) scaleY(.5) } 75% { transform: translateX(0) scaleY(.9) } 100% { transform: translateX(0) scaleY(.45); opacity: .45 } }
+
+  @media (prefers-reduced-motion: reduce) { .run * , .run { animation: none !important; } .drops img { opacity: 1; } }
+</style>
+</head>
+<body>
+<h1>스플래시 시안 미리보기</h1>
+<p class="lead">배경 이미지는 Codex 이미지 생성, 로고는 앱의 assets/logo.png(M6Hz). '다시 보기'로 처음부터 재생.</p>
+<div class="grid">
+
+  <div class="card">
+    <h2>1. 밤하늘 + 주파수 튜닝 <button onclick="rp('a')">다시 보기</button></h2>
+    <div class="phone run" id="a" style="background-image:url('1-night-sky.png')">
+      <div class="dial"><div class="needle" id="needle"></div></div>
+      <div class="freq" id="freq">88.0 MHz</div>
+      <div class="lockring"></div>
+      <div class="lockring" style="animation-delay:.8s"></div>
+      <div class="lockring" style="animation-delay:1.6s"></div>
+      <div class="onair">● ON AIR</div>
+      <img class="logo" id="tunedLogo" src="logo.png" alt="M6Hz" />
+    </div>
+    <p>채널은 가운데(98.0MHz) 하나. 바늘이 왼→오, 오→왼으로 한 번씩 지나치며 로고가 잠깐 선명해졌다 흐려지고, 세 번째에 딱 맞으면 로고는 선명하게 그대로 남고, ON AIR와 함께 전파 파동이 계속 퍼져요.</p>
+  </div>
+
+  <div class="card">
+    <h2>2. 브랜드 블루 + 비트 펄스 <button onclick="rp('b')">다시 보기</button></h2>
+    <div class="phone run" id="b" style="background-image:url('2-brand-blue.png')">
+      <div class="ring" style="animation-delay:.35s"></div>
+      <div class="ring" style="animation-delay:.6s"></div>
+      <div class="ring" style="animation-delay:.85s"></div>
+      <img class="logo white beat" src="logo.png" alt="M6Hz" />
+    </div>
+    <p>흰 로고가 '쿵' 커지는 박자에 맞춰 흰 고리가 터져요.</p>
+  </div>
+
+  <div class="card">
+    <h2>3. 스펙트럼 + 이퀄라이저 <button onclick="rp('c')">다시 보기</button></h2>
+    <div class="phone run" id="c" style="background-image:url('3-spectrum.png')">
+      <div class="spec" id="spec"></div>
+      <img class="logo rise" src="logo.png" alt="M6Hz" />
+    </div>
+    <p>아래 스펙트럼이 계속 출렁이고, 로고가 음량계처럼 튀어 올라 자리 잡아요.</p>
+  </div>
+
+  <div class="card">
+    <h2>4. 오로라 + 떨어지는 로고 <button onclick="rp('d')">다시 보기</button></h2>
+    <div class="phone run kb" id="d" style="background-image:url('4-aurora.png')">
+      <div class="wave"><svg viewBox="0 0 600 60" preserveAspectRatio="none"><path d="M0 30 Q25 4 50 30 T100 30 T150 30 T200 30 T250 30 T300 30 T350 30 T400 30 T450 30 T500 30 T550 30 T600 30" fill="none" stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="wave w2"><svg viewBox="0 0 600 60" preserveAspectRatio="none"><path d="M0 30 Q37.5 54 75 30 T150 30 T225 30 T300 30 T375 30 T450 30 T525 30 T600 30" fill="none" stroke="#9FB4FF" stroke-opacity=".7" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="drops" role="img" aria-label="M6Hz">
+        <img src="logo.png" alt="" style="clip-path:inset(0 91.28% 0 0.00%);animation-delay:0.50s" />
+        <img src="logo.png" alt="" style="clip-path:inset(0 82.68% 0 8.72%);animation-delay:0.64s" />
+        <img src="logo.png" alt="" style="clip-path:inset(0 74.22% 0 17.32%);animation-delay:0.78s" />
+        <img src="logo.png" alt="" style="clip-path:inset(0 55.34% 0 25.78%);animation-delay:0.92s" />
+        <img src="logo.png" alt="" style="clip-path:inset(0 21.88% 0 44.66%);animation-delay:1.06s" />
+        <img src="logo.png" alt="" style="clip-path:inset(0 0.00% 0 78.12%);animation-delay:1.20s" />
+      </div>
+    </div>
+    <p>오로라가 천천히 움직이고 파형이 출렁이는 가운데, 로고 글자(M의 막대들 · 6 · H · z)가 하늘에서 하나씩 떨어져 통통 튀며 자리 잡아요. 다 모이면 한 번 숨 쉬듯 커졌다 돌아와요.</p>
+  </div>
+
+</div>
+<script>
+  var spec = document.getElementById('spec');
+  for (var i = 0; i < 18; i++) {
+    var bar = document.createElement('i');
+    bar.style.height = (40 + ((i * 37) % 60)) + '%';
+    bar.style.animationDelay = ((i * 0.13) % 0.9) + 's';
+    spec.appendChild(bar);
+  }
+  function rp(id) {
+    if (id === 'a') { tuner.start(); return; }
+    var e = document.getElementById(id); e.classList.remove('run'); void e.offsetWidth; e.classList.add('run');
+  }
+
+  /* 1번: 주파수 튜닝. 채널은 다이얼 가운데 하나(98.0MHz). 사람이 다이얼을 돌리듯 좌우로 오가며 좁혀 가다 맞으면 앱으로 들어간다 */
+  var tuner = (function () {
+    var MIN = 88, MAX = 108, STATION = 98.0;
+    var WIDTH = 0.8; // 채널에서 이 폭(MHz) 안이면 선명해지기 시작
+    // 3번 만에 찾는다: ① 왼→오 지나침 ② 오→왼 지나침(덜) ③ 왼→오로 와서 딱 맞음. [지점(MHz), 그 구간 시간(ms)]
+    var PATH = [[88.3, 0], [105.0, 2100], [93.0, 1800], [STATION, 1600]]; // 천천히 찾는다(약 5.5초)
+    var phone = document.getElementById('a');
+    var needle = document.getElementById('needle');
+    var logo = document.getElementById('tunedLogo'), freq = document.getElementById('freq');
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var raf = 0, timers = [], t0 = 0, tuneEnd = 0;
+    for (var i = 1; i < PATH.length; i++) tuneEnd += PATH[i][1];
+
+    var ease = function (x) { return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }; // 손으로 돌리듯 출발·멈춤이 부드럽게
+    function freqAt(ms) {
+      for (var i = 1, at = 0; i < PATH.length; i++) {
+        var dur = PATH[i][1];
+        if (ms <= at + dur) return PATH[i - 1][0] + (PATH[i][0] - PATH[i - 1][0]) * ease((ms - at) / dur);
+        at += dur;
+      }
+      return STATION;
+    }
+    function render(f) {
+      var clear = Math.max(0, 1 - Math.abs(f - STATION) / WIDTH); clear = clear * clear * (3 - 2 * clear);
+      needle.style.left = ((f - MIN) / (MAX - MIN) * 100) + '%';
+      logo.style.filter = 'blur(' + ((1 - clear) * 9).toFixed(1) + 'px)';
+      logo.style.opacity = (0.3 + 0.7 * clear).toFixed(2);
+      freq.innerHTML = (clear > 0.6 ? '<b>' : '') + f.toFixed(1) + ' MHz' + (clear > 0.6 ? '</b>' : '');
+    }
+    function frame(now) {
+      var ms = now - t0;
+      render(freqAt(ms));
+      if (ms < tuneEnd) raf = requestAnimationFrame(frame); else lock();
+    }
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+    // 채널이 맞음 → 선명한 로고 유지 + ON AIR + 파동이 계속 퍼짐(스플래시가 끝날 때까지). 미리보기는 '다시 보기'로 처음부터
+    function lock() {
+      render(STATION); phone.classList.add('locked');
+    }
+    function start() {
+      cancelAnimationFrame(raf); timers.forEach(clearTimeout); timers = [];
+      phone.classList.remove('locked');
+      if (reduce) { render(STATION); return; } // 동작 줄이기: 채널에 맞춘 선명한 로고만
+      t0 = performance.now(); raf = requestAnimationFrame(frame);
+    }
+    return { start: start };
+  })();
+  tuner.start();
+</script>
+</body>
+</html>
