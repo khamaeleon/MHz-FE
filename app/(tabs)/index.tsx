@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import {
   BackHandler,
@@ -81,7 +80,7 @@ function Chips<T extends string>({
 
 /**
  * 대카테고리: 지상파 라디오(LIVE) | Music | AI 음원 ˅ List(HOT) | 즐겨찾기 | ASMR — 사이에 얇은 세로 구분선,
- * 글자 오른쪽 위에 빨간 배지. 고른 것은 흰 글자, 나머지는 회색. 좁은 화면에서는 옆으로 밀린다.
+ * 메뉴 오른쪽 위에 빨간 배지. 고른 것은 흰 글자, 나머지는 회색. 좁은 화면에서는 옆으로 밀린다.
  */
 function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => void }) {
   return (
@@ -94,26 +93,20 @@ function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => 
             {i > 0 && <View style={styles.groupDivider} />}
             <Pressable
               onPress={() => onChange(g.id)}
-              style={styles.group}
+              style={[styles.group, g.badge && styles.groupWithBadge]}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               accessibilityLabel={g.label}
             >
-              {g.id === 'ai' ? (
-                // 'AI 음원 ˅ List': 가운데 작은 꺾쇠는 시안 그대로 장식(누르면 다른 메뉴처럼 AI 음원 목록)
-                <View style={styles.groupRow}>
-                  <Text style={textStyle}>AI 음원</Text>
-                  <Ionicons name="chevron-down" size={12} color={colors.textSecondary} style={styles.groupChevron} />
-                  <Text style={textStyle}>List</Text>
-                </View>
-              ) : (
-                <Text style={textStyle}>{g.label}</Text>
-              )}
+              <View style={styles.groupLabel}>
+              <Text style={textStyle}>{g.label}</Text>
               {g.badge && (
-                <View style={[styles.groupBadge, g.id === 'ai' && styles.groupBadgeAi]}>
+                // 메뉴 글자 오른쪽 위 모서리에 겹쳐 얹는다(글자 위, 위쪽 여백이 아니라)
+                <View style={styles.groupBadge}>
                   <Text style={styles.groupBadgeText}>{g.badge}</Text>
                 </View>
               )}
+              </View>
             </Pressable>
           </View>
         );
@@ -263,9 +256,10 @@ export default function LiveScreen() {
             {musicCategoryId === 'live' && tags.length > 1 && (
               <Chips
                 small
-                items={[{ id: '', label: '전체' }, ...tags.map((t) => ({ id: t, label: t }))]}
+                // '전체' 칩은 없다(2026-12-17). 처음엔 아무 장르도 고르지 않아 전체 방송, 고른 장르를 다시 누르면 해제
+                items={tags.map((t) => ({ id: t, label: t }))}
                 value={liveTag ?? ''}
-                onChange={(id) => setLiveTag(id || null)}
+                onChange={(id) => setLiveTag((cur) => (cur === id ? null : id))}
               />
             )}
           </>
@@ -431,13 +425,13 @@ const styles = StyleSheet.create({
   groupDivider: { width: StyleSheet.hairlineWidth * 2, height: 16, backgroundColor: colors.border, marginHorizontal: 10, marginBottom: 11 },
   // 위쪽 여백은 배지 자리
   group: { paddingTop: 16, paddingBottom: 8 },
-  groupRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  groupChevron: { marginHorizontal: 3, marginTop: 1 },
   groupText: { color: colors.textSecondary, fontSize: 17, fontWeight: '800', letterSpacing: -0.4 },
   groupTextSelected: { color: colors.text },
-  groupBadge: { position: 'absolute', top: 0, right: -2, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: colors.live },
-  // 'AI 음원 ˅ List' 는 시안처럼 '음원' 위에
-  groupBadgeAi: { right: 30 },
+  groupLabel: { flexDirection: 'row' },
+  // 배지가 글자 오른쪽으로 조금 삐져나온 만큼 옆 구분선과 띄운다
+  groupWithBadge: { paddingRight: 0 },
+  // 메뉴 글자 오른쪽 위 모서리에 겹친다
+  groupBadge: { position: 'absolute', top: -13, right: 0, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill, backgroundColor: colors.live },
   groupBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800', letterSpacing: 0.2 },
   // 리스트 여백(16) 안에서 칩이 화면 끝까지 스크롤되도록 좌우로 넓힌다
   chipsScroll: { flexGrow: 0, marginHorizontal: -16 },

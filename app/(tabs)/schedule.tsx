@@ -16,10 +16,9 @@ import {
 import { useAdAreas } from '../../src/ads/adSettings';
 import { AD_BANNER_HEIGHT, AdBanner } from '../../src/components/AdSlot';
 import { useBottomBarSpace } from '../../src/components/BottomBar';
-import { ChannelArt } from '../../src/components/ChannelArt';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { useActiveChannels } from '../../src/data/activeChannels';
-import { CHANNELS, getChannel, hasProgramData } from '../../src/data/channels';
+import { BROADCASTER_LABEL, CATEGORIES, CHANNELS, frequencyShort, getChannel, hasProgramData, type Channel } from '../../src/data/channels';
 import { playChannelById } from '../../src/player/controller';
 import { usePlayerStore } from '../../src/store/player';
 import { colors, radius } from '../../src/theme';
@@ -48,6 +47,18 @@ function withAds(slots: ScheduleSlot[], showAds: boolean): Row[] {
 
 const rowHeight = (row: Row) => (row.kind === 'ad' ? AD_BANNER_HEIGHT : ROW_HEIGHT);
 
+/** 방송사 탭: LIVE 분류 칩과 같은 묶음에서 '전체'만 뺀다 */
+const BROADCASTER_TABS = CATEGORIES.filter((c) => c.broadcasters !== null);
+const tabOf = (channel: Channel) =>
+  BROADCASTER_TABS.find((t) => t.broadcasters?.includes(channel.broadcaster))?.id ?? BROADCASTER_TABS[0].id;
+
+/** 알약 이름: 한 방송사 탭(KBS·MBC·SBS)이면 방송사 이름을 떼고('KBS 1라디오' → '1라디오'), 여러 방송사가 섞인 탭은 전체 이름 */
+function pillName(channel: Channel, tabId: string): string {
+  const single = BROADCASTER_TABS.find((t) => t.id === tabId)?.broadcasters?.length === 1;
+  const prefix = BROADCASTER_LABEL[channel.broadcaster] + ' ';
+  return single && channel.name.startsWith(prefix) ? channel.name.slice(prefix.length) : channel.name;
+}
+
 function dayInfo(date: string) {
   const [y, m, d] = date.split('-').map(Number);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -61,6 +72,19 @@ export default function ScheduleScreen() {
   const channels = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
   const [channelId, setChannelId] = useState(currentId ?? CHANNELS[0].id);
   const channel = getChannel(channelId) ?? CHANNELS[0];
+  // 방송사 탭 → 그 방송사 채널 알약. 처음엔 지금 고른 채널의 방송사
+  const [tabId, setTabId] = useState(() => tabOf(channel));
+  const tabs = useMemo(() => BROADCASTER_TABS.filter((t) => channels.some((c) => t.broadcasters?.includes(c.broadcaster))), [channels]);
+  const pills = useMemo(() => {
+    const tab = BROADCASTER_TABS.find((t) => t.id === tabId);
+    return channels.filter((c) => tab?.broadcasters?.includes(c.broadcaster));
+  }, [channels, tabId]);
+  const selectTab = (id: string) => {
+    setTabId(id);
+    // 다른 방송사로 옮기면 그 방송사 첫 채널의 편성을 바로 보여 준다
+    const inTab = channels.filter((c) => BROADCASTER_TABS.find((t) => t.id === id)?.broadcasters?.includes(c.broadcaster));
+    if (inTab.length && !inTab.some((c) => c.id === channelId)) setChannelId(inTab[0].id);
+  };
   const dates = useMemo(() => DAY_OFFSETS.map((n) => kstDate(n)), []);
   const [dayIndex, setDayIndex] = useState(TODAY_INDEX);
   const date = dates[dayIndex];
@@ -106,17 +130,43 @@ export default function ScheduleScreen() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenHeader title={`${head.year}년 ${head.month}월`} />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.channelsScroll}
-        contentContainerStyle={styles.channels}
-      >
-        {channels.map((c) => {
-          const selected = c.id === channelId;
+      {/* 방송사 탭 */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.channelsScroll} contentContainerStyle={styles.tabs}>
+        {tabs.map((t) => {
+          const selected = t.id === tabId;
           return (
-            <Pressable key={c.id} onPress={() => setChannelId(c.id)} style={[styles.logo, selected && styles.logoSelected]}>
-              <ChannelArt channel={c} tile style={styles.logoArt} />
+            <Pressable
+              key={t.id}
+              onPress={() => selectTab(t.id)}
+              hitSlop={6}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={styles.tab}
+            >
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]}>{t.label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {/* 고른 방송사의 채널 알약: 이름 + 주파수 */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.channelsScroll} contentContainerStyle={styles.pills}>
+        {pills.map((c) => {
+          const selected = c.id === channelId;
+          const freq = frequencyShort(c);
+          return (
+            <Pressable
+              key={c.id}
+              onPress={() => setChannelId(c.id)}
+              style={[styles.pill, selected && styles.pillSelected]}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={c.name}
+            >
+              <Text style={[styles.pillName, selected && styles.pillNameSelected]} numberOfLines={1}>
+                {pillName(c, tabId)}
+              </Text>
+              {/*{freq ? <Text style={[styles.pillFreq, selected && styles.pillFreqSelected]}>{freq}</Text> : null}*/}
             </Pressable>
           );
         })}
@@ -241,11 +291,19 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   // 가로 ScrollView 는 기본으로 세로 공간을 다 차지해서 아래 요소를 밀어내므로 늘어나지 않게 고정
   channelsScroll: { flexGrow: 0, flexShrink: 0 },
-  channels: { paddingHorizontal: 16, gap: 10, paddingVertical: 8 },
-  // 채널 아이콘: 둥근 사각형, 선택되면 바깥 테두리
-  logo: { width: 72, height: 72, borderRadius: 18, padding: 3, borderWidth: 2, borderColor: 'transparent' },
-  logoSelected: { borderColor: colors.primary },
-  logoArt: { flex: 1, borderRadius: 14 },
+  // 방송사 탭: 글자만, 고른 것은 흰색
+  tabs: { paddingHorizontal: 16, gap: 18, paddingTop: 6, paddingBottom: 10 },
+  tab: { paddingVertical: 2 },
+  tabText: { color: colors.textSecondary, fontSize: 16, fontWeight: '700', letterSpacing: -0.3 },
+  tabTextSelected: { color: colors.text, fontWeight: '800' },
+  // 채널 알약: 이름(크게) + 주파수(작게), 고른 것은 파란 배경
+  pills: { paddingHorizontal: 16, gap: 8, paddingBottom: 4 },
+  pill: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surface2 },
+  pillSelected: { backgroundColor: colors.primary },
+  pillName: { color: colors.text, fontSize: 14, fontWeight: '600', letterSpacing: -0.2 },
+  pillNameSelected: { fontWeight: '800' },
+  pillFreq: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
+  pillFreqSelected: { color: 'rgba(255,255,255,0.8)' },
   daysScroll: { flexGrow: 0, flexShrink: 0 },
   days: { paddingHorizontal: 12, paddingVertical: 12, gap: 4 },
   day: { width: 48, paddingVertical: 8, borderRadius: radius.box, alignItems: 'center' },
