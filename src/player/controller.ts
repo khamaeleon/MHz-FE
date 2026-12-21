@@ -28,6 +28,30 @@ let prerollWait: Promise<boolean> | null = null;
  */
 const MUTED_RADIO_DURING_AD = Platform.OS === 'android';
 
+/**
+ * 보이는 라디오가 켜져 있는 동안 라디오는 멈추지 않고 소리만 끈 채 계속 튼다(useVisualRadio).
+ * 앱이 백그라운드로 가면 영상(expo-video)은 멈추지만, 라디오는 재생 서비스·알림 플레이어와 함께 살아 있어
+ * 소리만 켜면 끊김 없이 이어서 들린다. (라디오를 멈춰 두면 백그라운드에서 재생 서비스를 다시 시작해야 해서
+ * 재생이 멈춘 채로 남았다 — 2026-12-18 사용자 보고)
+ */
+let radioMuted = false;
+const radioVolume = () => (radioMuted ? 0 : 1);
+
+/**
+ * 라디오 소리 끄기/켜기(재생은 그대로). apply=false 면 표시만 바꾸고 볼륨은 다음 재생 때 반영.
+ * 프리롤 광고 중(Android 는 라디오를 소리 없이 틀어 둠)에는 광고가 끝날 때 controller 가 볼륨을 맞추므로 건드리지 않는다.
+ */
+export async function setRadioMuted(muted: boolean, apply = true) {
+  radioMuted = muted;
+  if (!apply || (MUTED_RADIO_DURING_AD && currentAudioAd() === 'preroll')) return;
+  await setStreamVolume(radioVolume()).catch(() => undefined);
+}
+
+/** 라디오가 지금 재생 중인지(소리를 꺼 둔 경우도 포함) */
+export async function isRadioActive(): Promise<boolean> {
+  return isStreamActive().catch(() => false);
+}
+
 async function blockedByCellular(fromUser: boolean): Promise<boolean> {
   if (usePrefs.getState().settings.cellular) return false;
   const net = await NetInfo.fetch();
@@ -93,7 +117,7 @@ async function start(id: string, { fromUser = false, isRetry = false, preroll = 
   }
 
   try {
-    await setStreamVolume(1).catch(() => undefined);
+    await setStreamVolume(radioVolume()).catch(() => undefined);
     await (mutedRadio ?? playStream(channel, () => seq === requestSeq));
     if (seq === requestSeq) usePlayerStore.setState({ loading: false });
   } catch (e) {
@@ -116,7 +140,7 @@ function cancelPreroll(): boolean {
   stopAudioAd();
   usePlayerStore.setState({ loading: false });
   // 광고 동안 소리 없이 틀어 둔 라디오도 멈추고 소리는 되돌린다
-  if (MUTED_RADIO_DURING_AD) void pauseStream().finally(() => setStreamVolume(1).catch(() => undefined));
+  if (MUTED_RADIO_DURING_AD) void pauseStream().finally(() => setStreamVolume(radioVolume()).catch(() => undefined));
   return true;
 }
 

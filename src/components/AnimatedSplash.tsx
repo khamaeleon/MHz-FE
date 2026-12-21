@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 /**
  * 움직이는 스플래시 — 시안 4번 '오로라 + 떨어지는 로고'(2026-12-17 결정, 시안: assets/design/splash-bg/).
@@ -7,7 +7,9 @@ import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, useWindowDimens
  * 2) 출렁이는 파형 두 줄이 왼쪽에서 크게 출렁이며 들어와 잦아들고, 이후에도 옅게 계속 물결친다
  * 3) 흰 로고를 글자 6조각(M 막대 1·2·3 · 막대4+6 · H · z)으로 잘라 하늘에서 하나씩 떨어뜨려 통통 튀며 자리 잡게 하고,
  *    다 모이면 한 번 숨 쉬듯 커졌다 돌아온다. 오로라는 계속 천천히 옆으로 흐른다
- * visible 이 false 가 되면 서서히 사라지고 onHidden 을 부른다. '동작 줄이기' 설정이면 움직임 없이 오로라 + 완성된 로고만.
+ * visible 이 false 가 되면 서서히 사라지고 onHidden 을 부른다.
+ * '동작 줄이기'(애니메이션 효과 제거·애니메이션 배율 끔) 설정과 상관없이 항상 움직인다(2026-12-18 사용자 결정 —
+ * 그 설정이 켜진 폰에서 스플래시가 멈춘 것처럼 보였다).
  */
 
 /** 네이티브 스플래시 배경색 = 오로라 이미지 가운데 색 (app.json expo-splash-screen backgroundColor 와 같게) */
@@ -57,7 +59,6 @@ export function AnimatedSplash({ visible, onShown, onHidden }: Props) {
   const drops = useRef(CUTS.slice(1).map(() => new Animated.Value(0))).current;
   const settle = useRef(new Animated.Value(0)).current;
   const [loaded, setLoaded] = useState(false);
-  const [reduce, setReduce] = useState<boolean | null>(null);
   const shownRef = useRef(false);
 
   // 오로라 이미지가 준비되면(또는 늦어도 0.8초 뒤) 네이티브 스플래시를 내린다 — 둘 다 같은 배경색이라 이어진다
@@ -72,25 +73,8 @@ export function AnimatedSplash({ visible, onShown, onHidden }: Props) {
     return () => clearTimeout(t);
   }, [loaded, onShown]);
 
-  useEffect(() => {
-    let cancelled = false;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((r) => !cancelled && setReduce(r));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // 연출 시작
   useEffect(() => {
-    if (reduce === null) return;
-    if (reduce) {
-      // 동작 줄이기: 오로라와 완성된 로고만 바로
-      bgIn.setValue(1);
-      drops.forEach((d) => d.setValue(1));
-      return;
-    }
     const linear = Easing.linear;
     const anims: Animated.CompositeAnimation[] = [
       timing(bgIn, 1, 450, Easing.out(Easing.quad)),
@@ -109,7 +93,7 @@ export function AnimatedSplash({ visible, onShown, onHidden }: Props) {
     ];
     anims.forEach((a) => a.start());
     return () => anims.forEach((a) => a.stop());
-  }, [reduce, bgIn, drift, waves, drops, settle]);
+  }, [bgIn, drift, waves, drops, settle]);
 
   // 사라지기
   useEffect(() => {
@@ -141,9 +125,8 @@ export function AnimatedSplash({ visible, onShown, onHidden }: Props) {
         }}
       />
 
-      {/* 출렁이는 파형 두 줄(동작 줄이기면 없음) */}
-      {!reduce &&
-        waves.map((w, i) => (
+      {/* 출렁이는 파형 두 줄 */}
+      {waves.map((w, i) => (
           <Animated.View
             key={i}
             style={[
