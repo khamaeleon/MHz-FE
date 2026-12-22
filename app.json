@@ -10,7 +10,7 @@
     "backgroundColor": "#0E0E12",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.m6media.mhz",
+      "bundleIdentifier": "com.adpilot.mhz",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -30,7 +30,7 @@
       }
     },
     "android": {
-      "package": "com.m6media.mhz",
+      "package": "com.adpilot.mhz",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E0E12"
