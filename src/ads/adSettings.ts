@@ -4,6 +4,7 @@ import { create } from 'zustand';
 
 import { apiGet, isApiConfigured } from '../api/client';
 import { AD_UNITS } from './config';
+import { podcastCategory } from '../data/musicChannels';
 import { parsePreroll, prerollGroup, type PrerollSettings } from './prerollSettings';
 
 /**
@@ -54,7 +55,7 @@ let asmrPreroll = parsePreroll(undefined);
 let youtubePreroll = parsePreroll(undefined);
 
 export function getPrerollSettings(channelId: string): PrerollSettings {
-  const group = prerollGroup(channelId);
+  const group = prerollGroup(channelId, podcastCategory(channelId));
   return group === 'asmr' ? asmrPreroll : group === 'music' ? musicPreroll : group === 'youtube' ? youtubePreroll : settings.preroll;
 }
 let loading: Promise<void> | null = null;
@@ -147,7 +148,7 @@ function parseAdUnits(raw: unknown): AdUnits {
 function apply(cfg: Raw) {
   settings = parse(cfg.audio_ads);
   musicPreroll = parsePreroll(isObj(cfg.music_audio_ads) ? cfg.music_audio_ads.preroll : undefined);
-  // ASMR 분리 전 서버에서는 기존 뮤직 설정을 이어받는다.
+  // 팟캐스트 광고(서버 키는 asmr_audio_ads). ASMR 분리 전 서버에서는 기존 뮤직 설정을 이어받는다.
   asmrPreroll = isObj(cfg.asmr_audio_ads) ? parsePreroll(cfg.asmr_audio_ads.preroll) : musicPreroll;
   youtubePreroll = parsePreroll(isObj(cfg.youtube_audio_ads) ? cfg.youtube_audio_ads.preroll : undefined);
   adUnits = parseAdUnits(cfg.admob_units);

@@ -4,10 +4,10 @@ import { Alert, Platform } from 'react-native';
 import { currentAudioAd, playPrerollAudioAd, prerollAllowed, stopAudioAd } from '../ads/audioAd';
 import { activeChannels } from '../data/activeChannels';
 import { getChannel } from '../data/channels';
-import { isLiveChannelId, isMusicChannelId, liveChannels, visibleInstation } from '../data/musicChannels';
+import { isLiveChannelId, isPodcastChannelId, liveChannels, podcastCategory, podcasts } from '../data/musicChannels';
 import { usePlayerStore } from '../store/player';
 import { usePrefs } from '../store/prefs';
-import { isStreamActive, pauseStream, playStream, setStreamVolume, stopStream } from './engine';
+import { isStreamActive, pauseStream, playStream, resumeStream, setStreamVolume, stopStream } from './engine';
 
 /** 화면과 잠금화면(service.ts)이 같이 쓰는 재생 명령 모음 */
 
@@ -144,10 +144,15 @@ function cancelPreroll(): boolean {
   return true;
 }
 
-/** 라이브는 멈춘 지점부터 이어 들을 수 없으니, 다시 재생할 때 새 URL로 현재 방송에 붙는다. */
+/** 라이브는 멈춘 지점부터 이어 들을 수 없으니, 다시 재생할 때 새 URL로 현재 방송에 붙는다. 팟캐스트 회차는 멈춘 곳부터 잇는다. */
 export async function resume(fromUser = false) {
   const { currentId } = usePlayerStore.getState();
-  if (currentId) await start(currentId, { fromUser });
+  if (!currentId) return;
+  if (getChannel(currentId)?.onDemand) {
+    if (await blockedByCellular(fromUser)) return;
+    if (await resumeStream(currentId).catch(() => false)) return;
+  }
+  await start(currentId, { fromUser });
 }
 
 export async function pause() {
@@ -170,10 +175,12 @@ export async function togglePlay() {
 
 function step(delta: number, fromUser: boolean) {
   const { currentId } = usePlayerStore.getState();
-  // 인스테이션은 인스테이션끼리, 인라이브 라이브 방송은 지금 방송 중인 라이브끼리, 아니면 라디오 채널끼리.
+  // 팟캐스트 채널은 같은 카테고리끼리, 인라이브 라이브 방송은 지금 방송 중인 라이브끼리, 아니면 라디오 채널끼리.
   // 라디오는 어드민에서 끈 채널을 건너뛴다. 지금 채널이 꺼졌거나 끝난 방송이면 목록 처음부터
-  const list = isMusicChannelId(currentId) && visibleInstation().length > 0
-    ? visibleInstation()
+  const category = currentId && isPodcastChannelId(currentId) ? podcastCategory(currentId) : undefined;
+  const siblings = category ? podcasts().filter((p) => p.category === category).map((p) => p.channel) : [];
+  const list = siblings.length > 0
+    ? siblings
     : isLiveChannelId(currentId) && liveChannels().length > 0
       ? liveChannels()
       : activeChannels();

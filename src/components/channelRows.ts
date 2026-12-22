@@ -2,7 +2,8 @@ import type { ChannelLive } from '../api/client';
 import type { LiveLoadState } from '../api/musicLive';
 import type { YoutubeItem } from '../api/youtube';
 import { CATEGORIES, type Channel } from '../data/channels';
-import { musicCategory, visibleInstation, type LiveChannel, type MusicCategory } from '../data/musicChannels';
+import { musicGenre, type LiveChannel, type MusicGenre, type Podcast } from '../data/musicChannels';
+import { PODCAST_CATEGORIES, type PodcastCategory } from '../data/podcasts';
 
 /**
  * LIVE 탭 목록을 '줄' 단위로 만든다. 카드(채널·광고)는 두 장씩 한 줄, 구역 제목·빈 안내는 한 줄을 다 쓴다.
@@ -19,25 +20,33 @@ export type Row =
   | { kind: 'section'; key: string; title: string; note?: string; action?: { label: string; onPress: () => void } }
   | { kind: 'empty'; key: string; text: string; onRetry?: () => void };
 
-/** 대카테고리: 지상파 라디오 | Music | AI 음원 List | 즐겨찾기 | ASMR (2026-12-14 ASMR 분리, 12-16 즐겨찾기 추가) */
-export type Group = 'radio' | 'music' | 'ai' | 'favorites' | 'asmr';
+/** 대카테고리: 지상파 라디오 | Music | AI 음원 List | 즐겨찾기 | 팟캐스트 (2026-12-22 ASMR → 팟캐스트) */
+export type Group = 'radio' | 'music' | 'ai' | 'favorites' | 'podcast';
 
 export const GROUPS: { id: Group; label: string; badge?: 'LIVE' | 'HOT' }[] = [
   { id: 'radio', label: '지상파 라디오', badge: 'LIVE' },
   { id: 'music', label: 'Music' },
   { id: 'ai', label: 'AI 음원 List', badge: 'HOT' },
   { id: 'favorites', label: '즐겨찾기' },
-  { id: 'asmr', label: 'ASMR' },
+  { id: 'podcast', label: '팟캐스트' },
 ];
 
-/** 뮤직 하위 분류: 전체 · 라이브(인라이브 회원 방송) · 인스테이션 분류 (ASMR 은 대카테고리) */
-export type MusicCategoryId = 'all' | 'live' | Exclude<MusicCategory, 'asmr'>;
+/** 뮤직 하위 분류: 전체 · 라이브(인라이브 회원 방송) · 장르 */
+export type MusicCategoryId = 'all' | 'live' | MusicGenre;
 
 export const MUSIC_SUBCATEGORIES: { id: MusicCategoryId; label: string }[] = [
   { id: 'all', label: '전체' },
   { id: 'live', label: '라이브' },
   { id: 'pop', label: '팝·가요' },
   { id: 'instrumental', label: '연주·집중' },
+];
+
+/** 팟캐스트 하위 분류: 전체 + 카테고리. '뮤직'은 대카테고리 Music 에 나오므로 뺀다 (2026-12-22) */
+export type PodcastCategoryId = 'all' | Exclude<PodcastCategory, 'music'>;
+
+export const PODCAST_SUBCATEGORIES: { id: PodcastCategoryId; label: string }[] = [
+  { id: 'all', label: '전체' },
+  ...PODCAST_CATEGORIES.flatMap(({ id, label }) => (id === 'music' ? [] : [{ id, label }])),
 ];
 
 /** '뮤직 > 전체' 에 보여 주는 인기 라이브 방송 수 (나머지는 '더보기' → 라이브) */
@@ -112,9 +121,14 @@ export function liveTags(rooms: LiveChannel[]): string[] {
   return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
 }
 
-/** 뮤직: 인스테이션(24시간 음악·ASMR) + 인라이브 라이브 방송 */
+function podcastCell({ channel }: Podcast, songs: Record<string, string | null>): Cell {
+  return { kind: 'channel', key: channel.id, channel, subtitle: songs[channel.id] ?? channel.subtitle ?? (channel.onDemand ? '최근 회차' : '24시간 방송') };
+}
+
+/** 뮤직: 팟캐스트 채널 중 '뮤직' 카테고리 + 인라이브 라이브 방송 */
 export function musicRows(args: {
   categoryId: MusicCategoryId;
+  podcasts: Podcast[];
   liveTag: string | null;
   live: LiveChannel[];
   liveState: LiveLoadState;
@@ -124,14 +138,14 @@ export function musicRows(args: {
   /** 광고 칸을 넣을지 (어드민 LIVE 네이티브 광고 사용 여부) */
   showAds: boolean;
 }): Row[] {
-  const { categoryId, liveTag, live, liveState, reloadLive, showAllLive, songs, showAds } = args;
+  const { categoryId, podcasts, liveTag, live, liveState, reloadLive, showAllLive, songs, showAds } = args;
   const rows: Row[] = [];
 
   if (categoryId !== 'live') {
-    const stations = visibleInstation()
-      .filter((c) => musicCategory(c.id) !== 'asmr' && (categoryId === 'all' || musicCategory(c.id) === categoryId))
-      .map<Cell>((channel) => ({ kind: 'channel', key: channel.id, channel, subtitle: songs[channel.id] ?? '24시간 방송' }));
-    if (categoryId === 'all') rows.push({ kind: 'section', key: 's-station', title: '인스테이션', note: '24시간 음악' });
+    const stations = podcasts
+      .filter((p) => p.category === 'music' && (categoryId === 'all' || musicGenre(p.channel.id) === categoryId))
+      .map((p) => podcastCell(p, songs));
+    if (categoryId === 'all' && stations.length) rows.push({ kind: 'section', key: 's-station', title: '뮤직 채널' });
     pushPairs(rows, withAds(stations, adPositions(stations.length, false), showAds));
     if (categoryId !== 'all') return rows;
   }
@@ -161,35 +175,43 @@ export function musicRows(args: {
   return rows;
 }
 
-/** ASMR: 인스테이션 ASMR 채널(빗소리·파도소리 등, 24시간) */
-export function asmrRows(args: { songs: Record<string, string | null>; showAds: boolean }): Row[] {
-  const stations = visibleInstation()
-    .filter((c) => musicCategory(c.id) === 'asmr')
-    .map<Cell>((channel) => ({ kind: 'channel', key: channel.id, channel, subtitle: args.songs[channel.id] ?? '24시간 방송' }));
+/** 팟캐스트(뮤직 제외): '전체'는 채널이 있는 카테고리마다 구역으로 나누고, 카테고리를 고르면 그 채널만 */
+export function podcastRows(args: { categoryId: PodcastCategoryId; podcasts: Podcast[]; songs: Record<string, string | null>; showAds: boolean }): Row[] {
+  const { categoryId, podcasts, songs, showAds } = args;
   const rows: Row[] = [];
-  pushPairs(rows, withAds(stations, adPositions(stations.length, false), args.showAds));
+  for (const { id, label } of PODCAST_SUBCATEGORIES) {
+    if (id === 'all') continue;
+    if (categoryId !== 'all' && categoryId !== id) continue;
+    const cells = podcasts.filter((p) => p.category === id).map((p) => podcastCell(p, songs));
+    if (!cells.length) continue;
+    // 광고는 화면에 하나만: 고른 카테고리, 또는 '전체'의 첫 구역
+    const withAd = showAds && rows.length === 0;
+    if (categoryId === 'all') rows.push({ kind: 'section', key: `s-${id}`, title: label });
+    pushPairs(rows, withAds(cells, adPositions(cells.length, false), withAd));
+  }
+  if (!rows.length) rows.push({ kind: 'empty', key: 'e-podcast', text: '아직 등록된 채널이 없어요' });
   return rows;
 }
 
 /**
- * 즐겨찾기: 별을 누른 채널(라디오·뮤직·ASMR)을 추가한 순서대로. 즐겨찾기 화면(app/favorites.tsx)과 같은 기준으로
- * 어드민에서 끈 라디오 채널·숨긴 인스테이션, 지금 방송하지 않는 라이브 방송국은 빠진다.
+ * 즐겨찾기: 별을 누른 채널(라디오·뮤직·팟캐스트)을 추가한 순서대로. 즐겨찾기 화면(app/favorites.tsx)과 같은 기준으로
+ * 어드민에서 끈 라디오 채널·팟캐스트 채널, 지금 방송하지 않는 라이브 방송국은 빠진다.
  */
 export function favoriteRows(args: {
   favorites: string[];
   channels: Channel[];
   live: Map<string, ChannelLive>;
   liveRooms: LiveChannel[];
+  podcasts: Podcast[];
   songs: Record<string, string | null>;
   showAds: boolean;
 }): Row[] {
-  const { favorites, channels, live, liveRooms, songs, showAds } = args;
-  const stations = visibleInstation();
+  const { favorites, channels, live, liveRooms, podcasts, songs, showAds } = args;
   const cells = favorites.flatMap<Cell>((id) => {
     const radio = channels.find((c) => c.id === id);
     if (radio) return [{ kind: 'channel', key: id, channel: radio, now: live.get(id)?.now ?? null }];
-    const station = stations.find((c) => c.id === id);
-    if (station) return [{ kind: 'channel', key: id, channel: station, subtitle: songs[id] ?? '24시간 방송' }];
+    const podcast = podcasts.find((p) => p.channel.id === id);
+    if (podcast) return [podcastCell(podcast, songs)];
     const room = liveRooms.find((l) => l.channel.id === id);
     return room ? [{ kind: 'channel', key: id, channel: room.channel, subtitle: liveSubtitle(room) }] : [];
   });

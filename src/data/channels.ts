@@ -4,7 +4,8 @@
  * MHz-BE db/seed.sql 과 같은 값을 유지한다.
  */
 
-import { getLiveChannel, MUSIC_CHANNELS } from './musicChannels';
+import { getLiveChannel, getPodcastChannel, podcastCategory } from './musicChannels';
+import { PODCAST_CATEGORIES } from './podcasts';
 
 export type Broadcaster =
   | 'kbs'
@@ -25,7 +26,9 @@ export type Broadcaster =
   | 'kookbang'
   | 'arirang'
   /** 뮤직 탭: 인라이브 인스테이션 (src/data/musicChannels.ts) */
-  | 'inlive';
+  | 'inlive'
+  /** 어드민에서 추가한 팟캐스트 채널 (src/data/podcasts.ts) */
+  | 'podcast';
 
 export type Resolver =
   /** 방송사 API로 토큰이 붙은 URL을 받는다 (재생할 때마다 새로 호출) */
@@ -66,8 +69,10 @@ export type Channel = {
   visual?: VisualResolver;
   /** 채널 대표 이미지(https). 있으면 채널 아트 대신 보여 준다 (뮤직 채널) */
   cover?: string;
-  /** 인라이브 라이브 방송의 방 제목 (플레이어·잠금화면 부제) */
+  /** 인라이브 라이브 방송의 방 제목, 팟캐스트의 최근 회차 제목·설명 (플레이어·잠금화면 부제) */
   subtitle?: string;
+  /** 처음부터 끝까지 있는 음원(팟캐스트 회차). 라이브와 달리 멈춘 곳부터 이어 듣는다 */
+  onDemand?: boolean;
 };
 
 export const BROADCASTER_LABEL: Record<Broadcaster, string> = {
@@ -89,6 +94,7 @@ export const BROADCASTER_LABEL: Record<Broadcaster, string> = {
   kookbang: '국방홍보원',
   arirang: 'ARIRANG',
   inlive: '인라이브',
+  podcast: '팟캐스트',
 };
 
 /** LIVE 화면 상단 분류 칩 */
@@ -396,18 +402,34 @@ export const CHANNELS: Channel[] = [
   },
 ];
 
-/** 라디오 채널(CHANNELS)·뮤직 채널(MUSIC_CHANNELS)·지금 받아 둔 인라이브 라이브 방송을 함께 찾는다 */
+/** 라디오 채널(CHANNELS)·팟캐스트 채널(뮤직 포함)·지금 받아 둔 인라이브 라이브 방송을 함께 찾는다 */
 export function getChannel(id: string | null | undefined): Channel | undefined {
   if (!id) return undefined;
-  return CHANNELS.find((c) => c.id === id) ?? MUSIC_CHANNELS.find((c) => c.id === id) ?? getLiveChannel(id);
+  return CHANNELS.find((c) => c.id === id) ?? getPodcastChannel(id) ?? getLiveChannel(id);
 }
 
 /** "97.3MHz", "AM 972kHz", 인터넷 전용이면 "인터넷 라디오" */
 export function frequencyLabel(channel: Channel): string {
   if (channel.broadcaster === 'inlive') return '인라이브 뮤직';
+  if (channel.broadcaster === 'podcast') {
+    const category = podcastCategory(channel.id);
+    return PODCAST_CATEGORIES.find((c) => c.id === category)?.label ?? '팟캐스트';
+  }
   const f = channel.frequency;
   if (!f) return '인터넷 라디오';
   return f.band === 'AM' ? `AM ${f.value}kHz` : `${f.value}MHz`;
+}
+
+/** 편성 정보가 없을 때 채널 아래에 쓰는 한 줄: "97.3MHz 라이브", 팟캐스트는 "팟캐스트 · 경제"(뮤직은 "뮤직") */
+export function liveLabel(channel: Channel): string {
+  const label = frequencyLabel(channel);
+  if (channel.broadcaster !== 'podcast') return `${label} 라이브`;
+  return podcastCategory(channel.id) === 'music' ? label : `팟캐스트 · ${label}`;
+}
+
+/** 편성표 없이 지금 곡·회차 제목만 보여 주는 채널(인라이브·팟캐스트) */
+export function isMusicOrPodcast(channel: Channel): boolean {
+  return channel.broadcaster === 'inlive' || channel.broadcaster === 'podcast';
 }
 
 /** 아트워크에 작게 쓰는 주파수 숫자. 인터넷 전용이면 빈 문자열 */

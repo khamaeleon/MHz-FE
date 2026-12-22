@@ -1,34 +1,29 @@
 import { create } from 'zustand';
 
-import { applyChannelOrder } from './channelOrder';
 import type { Channel } from './channels';
+import { colorsFor, isPodcastRow, podcastToChannel, type PodcastCategory, type PodcastRow } from './podcasts';
 
 /**
- * 뮤직 탭 채널: 인라이브 인스테이션(https://www.inlive.co.kr/instation/list) — 인라이브가 직접 운영하는 24시간 음악·ASMR 방송.
+ * 팟캐스트 채널 목록(뮤직 포함)과 인라이브 회원 라이브 방송.
  *
- * ⚠️ 제휴 전 개발용. 인라이브 이용약관 제6조 ⑪(회사가 정하지 않은 방식의 이용)·음원 저작권 문제로
+ * 팟캐스트 채널은 서버(MHz-BE GET /podcasts, 어드민 '팟캐스트 채널')가 준다. 아래 DEFS 는 서버 목록을 한 번도 못 받았을 때 쓰는
+ * 기본 목록 = 인라이브 인스테이션 17채널(https://www.inlive.co.kr/instation/list, 인라이브가 직접 운영하는 24시간 음악·ASMR 방송).
+ *
+ * ⚠️ 인라이브는 제휴 전 개발용. 인라이브 이용약관 제6조 ⑪(회사가 정하지 않은 방식의 이용)·음원 저작권 문제로
  *    제휴(help_inlive@ilv.co.kr) 없이 출시하지 않는다.
  *
- * 스트림: SHOUTcast v1.9.8, AAC+ 128kbps, http 전용(https 없음 — app.json 에 inlive.co.kr ATS 예외·Android cleartext 허용).
- * 주소는 2026-12-10 인스테이션 페이지가 쓰는 getscInfo 응답(f_domain:f_port)을 옮겨 적은 것이다. 인라이브 운영정책상
- * 서버 점검 뒤 주소·포트가 바뀔 수 있다 → 재생이 안 되면 https://www.inlive.co.kr/instation/content/<seq> 에서 다시 확인.
+ * 인스테이션 스트림: SHOUTcast v1.9.8, AAC+ 128kbps, http 전용(https 없음 — app.json 에 inlive.co.kr ATS 예외·Android cleartext 허용).
+ * 서버 점검 뒤 주소·포트가 바뀔 수 있다 → https://www.inlive.co.kr/instation/content/<seq> 에서 확인해 어드민에서 고친다.
  * 지금 곡은 같은 서버의 /7.html (src/music/shoutcast.ts, src/api/musicNow.ts).
- * id 는 'inlive-<인스테이션 번호>'. 서버(MHz-BE) 채널 목록에는 없다.
+ * id 는 인스테이션 'inlive-<번호>', 어드민에서 추가한 채널 'podcast-<번호>'.
  */
 
-export type MusicCategory = 'pop' | 'instrumental' | 'asmr';
-
-/** 뮤직 탭 상단 분류 칩 */
-export const MUSIC_CATEGORIES: { id: 'all' | MusicCategory; label: string }[] = [
-  { id: 'all', label: '전체' },
-  { id: 'pop', label: '팝·가요' },
-  { id: 'instrumental', label: '연주·집중' },
-  { id: 'asmr', label: 'ASMR' },
-];
+/** 뮤직 하위 분류. 기본 인스테이션에만 있고, 어드민에서 추가한 뮤직 채널은 '전체'에만 나온다 */
+export type MusicGenre = 'pop' | 'instrumental';
 
 const COVER = 'https://cdn.inlive.co.kr/inLive/image/instation';
 
-type Def = [seq: number, port: number, img: number, name: string, shortName: string, category: MusicCategory, colors: [string, string]];
+type Def = [seq: number, port: number, img: number, name: string, shortName: string, genre: MusicGenre | 'asmr', colors: [string, string]];
 
 const DEFS: Def[] = [
   [61539, 10020, 2, '빌보드 POP 100', 'POP 100', 'pop', ['#C2475B', '#2A0F16']],
@@ -50,58 +45,76 @@ const DEFS: Def[] = [
   [61549, 12050, 12, '카.공족들을 위한 커피향 같은 소리', '카페', 'asmr', ['#A0785A', '#261A10']],
 ];
 
-export const MUSIC_CHANNELS: Channel[] = DEFS.map(([seq, port, img, name, shortName, , colors]) => ({
+const DEF_BY_ID = new Map(DEFS.map((d) => [`inlive-${d[0]}`, d]));
+
+const DEFAULT_ROWS: PodcastRow[] = DEFS.map(([seq, port, img, name, short_name, genre]) => ({
   id: `inlive-${seq}`,
-  broadcaster: 'inlive',
+  category: genre === 'asmr' ? 'asmr' : 'music',
   name,
-  shortName,
-  frequency: null,
-  colors,
-  cover: `${COVER}/ori_img${img}.png`,
-  resolver: { type: 'url', url: `http://live01.inlive.co.kr:${port}/`, format: 'progressive' },
+  short_name,
+  description: null,
+  cover_url: `${COVER}/ori_img${img}.png`,
+  source_type: 'stream',
+  url: `http://live01.inlive.co.kr:${port}/`,
+  episode_title: null,
 }));
 
+export type Podcast = { channel: Channel; category: PodcastCategory; row: PodcastRow };
+
+const toPodcast = (row: PodcastRow): Podcast => ({ channel: podcastToChannel(row, DEF_BY_ID.get(row.id)?.[6]), category: row.category, row });
+const indexById = (list: Podcast[]) => new Map(list.map((p) => [p.channel.id, p]));
+
+const usePodcastStore = create<{ list: Podcast[]; byId: Map<string, Podcast> }>(() => {
+  const list = DEFAULT_ROWS.map(toPodcast);
+  return { list, byId: indexById(list) };
+});
+
 /**
- * 어드민 '뮤직 채널' 탭에서 끈 인스테이션 채널(MHz-BE GET /music/settings — src/api/musicLive.ts 가 넣는다).
- * 아직 못 받았으면 빈 집합 → 전부 보인다.
+ * 서버 목록으로 바꾼다. keepId: 지금 듣고 있는 채널 — 목록에서 빠져도 플레이어가 정보를 잃지 않게 남겨 두고,
+ * 최근 회차가 바뀌어도 듣던 회차의 제목·주소를 유지한다.
  */
-const useHiddenInstation = create<{ ids: Set<string>; musicOrder: string[]; asmrOrder: string[]; version: number }>(() => ({ ids: new Set(), musicOrder: [], asmrOrder: [], version: 0 }));
-
-export function setHiddenInstation(ids: string[]) {
-  const prev = useHiddenInstation.getState().ids;
-  if (prev.size === ids.length && ids.every((id) => prev.has(id))) return;
-  useHiddenInstation.setState((s) => ({ ids: new Set(ids), version: s.version + 1 }));
+export function setPodcasts(rows: unknown[], keepId?: string | null) {
+  const { list: prevList, byId: prev } = usePodcastStore.getState();
+  const list = rows.filter(isPodcastRow).map((row) => {
+    const old = prev.get(row.id);
+    if (!old) return toPodcast(row);
+    // 바뀐 게 없으면 같은 객체를 써서 카드·플레이어가 다시 그려지지 않게
+    if (JSON.stringify(old.row) === JSON.stringify(row)) return old;
+    if (row.id === keepId && old.channel.onDemand && row.source_type === 'rss') return { ...old, category: row.category };
+    return toPodcast(row);
+  });
+  const byId = indexById(list);
+  const kept = keepId ? prev.get(keepId) : undefined;
+  if (kept && !byId.has(kept.channel.id)) byId.set(kept.channel.id, kept);
+  if (list.length === prevList.length && list.every((p, i) => p === prevList[i])) return;
+  usePodcastStore.setState({ list, byId });
 }
 
-export function isInstationHidden(id: string): boolean {
-  return useHiddenInstation.getState().ids.has(id);
+/** 어드민에서 켜 둔 채널을 어드민에서 정한 순서로 */
+export function podcasts(): Podcast[] {
+  return usePodcastStore.getState().list;
 }
 
-/** 앱에 보여 줄 인스테이션 채널(어드민에서 끈 채널 제외) */
-export function setMusicChannelOrder(music: string[], asmr: string[]) {
-  const state = useHiddenInstation.getState();
-  if (JSON.stringify([state.musicOrder, state.asmrOrder]) === JSON.stringify([music, asmr])) return;
-  useHiddenInstation.setState({ musicOrder: music, asmrOrder: asmr, version: state.version + 1 });
+export function usePodcasts(): Podcast[] {
+  return usePodcastStore((s) => s.list);
 }
 
-export function visibleInstation(): Channel[] {
-  const { ids, musicOrder, asmrOrder } = useHiddenInstation.getState();
-  const visible = MUSIC_CHANNELS.filter((c) => !ids.has(c.id));
-  return [
-    ...applyChannelOrder(visible.filter((c) => musicCategory(c.id) !== 'asmr'), musicOrder, (c) => c.id),
-    ...applyChannelOrder(visible.filter((c) => musicCategory(c.id) === 'asmr'), asmrOrder, (c) => c.id),
-  ];
+export function getPodcastChannel(id: string): Channel | undefined {
+  return usePodcastStore.getState().byId.get(id)?.channel;
 }
 
-/** 숨김이나 정렬 변경 시 화면을 다시 그린다. */
-export function useHiddenInstationVersion(): number {
-  return useHiddenInstation((s) => s.version);
+export function podcastCategory(id: string): PodcastCategory | undefined {
+  return usePodcastStore.getState().byId.get(id)?.category;
 }
 
-const CATEGORY_BY_ID = new Map(DEFS.map(([seq, , , , , category]) => [`inlive-${seq}`, category]));
+export function musicGenre(id: string): MusicGenre | undefined {
+  const genre = DEF_BY_ID.get(id)?.[5];
+  return genre === 'asmr' ? undefined : genre;
+}
 
-export function musicCategory(id: string): MusicCategory | undefined {
-  return CATEGORY_BY_ID.get(id);
+/** 팟캐스트 채널(인스테이션 포함) id 모양이면 true. 라이브 방송은 isLiveChannelId */
+export function isPodcastChannelId(id: string | null | undefined): boolean {
+  return !!id && /^(inlive|podcast)-\d+$/.test(id);
 }
 
 /* ---------- 인라이브 회원 라이브 방송 (뮤직 탭 '라이브') ---------- */
@@ -121,21 +134,6 @@ export type LiveRoom = {
 export type LiveChannel = { channel: Channel; room: LiveRoom };
 
 export const LIVE_ID_PREFIX = 'inlive-live-';
-
-const LIVE_COLORS: [string, string][] = [
-  ['#C2475B', '#2A0F16'],
-  ['#5FA8D3', '#0F2433'],
-  ['#B0783E', '#2B1A0B'],
-  ['#7FB069', '#18260F'],
-  ['#9A8FC2', '#1D1A2E'],
-  ['#3E8FB5', '#0A2130'],
-];
-
-function colorsFor(id: string): [string, string] {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return LIVE_COLORS[h % LIVE_COLORS.length];
-}
 
 export function liveRoomToChannel(room: LiveRoom): Channel {
   const id = `${LIVE_ID_PREFIX}${room.id}`;
@@ -188,9 +186,4 @@ export function useLiveRooms(): LiveChannel[] {
 
 export function isLiveChannelId(id: string | null | undefined): boolean {
   return !!id && id.startsWith(LIVE_ID_PREFIX);
-}
-
-/** 인스테이션 채널이면 true. 라이브 방송은 isLiveChannelId */
-export function isMusicChannelId(id: string | null | undefined): boolean {
-  return !!id && CATEGORY_BY_ID.has(id);
 }

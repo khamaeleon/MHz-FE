@@ -12,6 +12,7 @@ import type { Engine, PlaybackStatus } from './types';
 const useStatusStore = create<PlaybackStatus>(() => ({ isPlaying: false, isBuffering: false }));
 
 let player: AudioPlayer | null = null;
+let currentChannelId: string | null = null;
 
 const engine: Engine = {
   async setup() {
@@ -22,6 +23,7 @@ const engine: Engine = {
   async play(channel, isLatest) {
     const url = await getStreamUrl(channel);
     if (!isLatest()) return;
+    currentChannelId = channel.id;
     useStatusStore.setState({ isBuffering: true });
 
     if (!player) {
@@ -43,7 +45,14 @@ const engine: Engine = {
     player?.pause();
   },
 
+  async resume(channelId) {
+    if (!player || player.playing || currentChannelId !== channelId || player.currentStatus.didJustFinish) return false;
+    player.play();
+    return true;
+  },
+
   async stop() {
+    currentChannelId = null;
     player?.pause();
   },
 

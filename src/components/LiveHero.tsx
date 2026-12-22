@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { kstTime, slotProgress, type ChannelLive } from '../api/client';
-import { frequencyLabel, hasVisual, type Channel } from '../data/channels';
+import { frequencyLabel, hasVisual, liveLabel, type Channel } from '../data/channels';
 import { playChannelById, playNext, playPrev, togglePlay } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
 import { usePlayerStore } from '../store/player';
@@ -162,7 +162,7 @@ export function LiveHero({ channel, live, tick, musicLine }: Props & MusicLine) 
               ? AD_NOTICE
               : now
                 ? `${kstTime(now.starts_at)} ~ ${kstTime(now.ends_at)} · ${remainingLabel(now.ends_at, tick)}`
-                : '실시간 라이브'}
+                : channel.onDemand ? '최근 회차' : '실시간 라이브'}
           </Text>
         </Pressable>
         <IconButton name="play-skip-back" label="이전 채널" onPress={() => void playPrev(true)} />
@@ -209,7 +209,7 @@ export function LiveHeroCompact({
               ? AD_NOTICE
               : now
                 ? `${channel.name} · ${remainingLabel(now.ends_at, tick)}`
-                : `${frequencyLabel(channel)} 라이브`)}
+                : liveLabel(channel))}
         </Text>
       </View>
       <PlayButton size={32} playing={playing} onPress={toggle} />

@@ -6,7 +6,7 @@ import { parsePreview, parsePreviewMessage } from '../src/previewParams.ts';
 
 test('preview=1 과 group 을 읽는다', () => {
   assert.deepEqual(parsePreview('?preview=1&group=music'), { enabled: true, group: 'music' });
-  assert.deepEqual(parsePreview('?preview=1&group=asmr'), { enabled: true, group: 'asmr' });
+  assert.deepEqual(parsePreview('?preview=1&group=podcast'), { enabled: true, group: 'podcast' });
   assert.deepEqual(parsePreview('?preview=1&group=xx'), { enabled: true, group: null });
   assert.deepEqual(parsePreview('?preview=1'), { enabled: true, group: null });
   assert.deepEqual(parsePreview('?group=ai'), { enabled: false, group: null });

@@ -26,7 +26,7 @@ import { useMusicStatus } from '../src/api/musicNow';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { Equalizer } from '../src/components/Equalizer';
 import { AD_NOTICE } from '../src/components/LiveHero';
-import { frequencyLabel, getChannel, hasProgramData, type Channel } from '../src/data/channels';
+import { frequencyLabel, getChannel, hasProgramData, isMusicOrPodcast, type Channel } from '../src/data/channels';
 import { isLiveChannelId } from '../src/data/musicChannels';
 import { playNext, playPrev, togglePlay } from '../src/player/controller';
 import { usePlaybackStatus } from '../src/player/usePlaybackStatus';
@@ -71,8 +71,8 @@ export default function PlayerScreen() {
     refreshMs: 60_000,
   });
   const program = now.data?.current;
-  // 뮤직 채널(인라이브): 지금 곡을 서버 상태 페이지에서 받는다(편성·선곡표 없음)
-  const isMusic = channel?.broadcaster === 'inlive';
+  // 인라이브·팟캐스트: 지금 곡을 서버 상태 페이지에서 받는다(편성·선곡표 없음)
+  const isMusic = !!channel && isMusicOrPodcast(channel);
   const music = useMusicStatus(channel);
   const latestSong = now.data?.latest_song;
   const [tab, setTab] = useState<Tab>('next');
@@ -211,7 +211,7 @@ export default function PlayerScreen() {
             <Text style={styles.songText} numberOfLines={1}>
               {error ??
                 (isMusic
-                  ? (music?.song ?? channel.subtitle ?? '곡 정보를 불러오는 중이에요')
+                  ? (music?.song ?? channel.subtitle ?? (channel.broadcaster === 'podcast' ? channel.name : '곡 정보를 불러오는 중이에요'))
                   : latestSong
                     ? `${latestSong.title}${latestSong.artist ? ` - ${latestSong.artist}` : ''}`
                     : '선곡 정보가 없어요')}
@@ -238,6 +238,10 @@ export default function PlayerScreen() {
             <Text style={styles.musicCredit}>
               {isLiveChannelId(channel.id)
                 ? '인라이브 회원이 진행하는 라이브 방송이에요.'
+                : channel.onDemand
+                ? '가장 최근 회차를 재생해요.'
+                : channel.broadcaster === 'podcast'
+                ? '팟캐스트 채널이에요.'
                 : '인라이브 인스테이션에서 24시간 방송하는 채널이에요.'}
             </Text>
           ) : (
