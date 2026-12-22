@@ -1,0 +1,69 @@
+/**
+ * [실험 전용 — 배포 금지] 유튜브 백그라운드 재생 확인.
+ * 유튜브 정책은 앱을 내린 뒤의 재생을 금지한다. 기기에서 동작을 확인하려고만 쓰고, 기본은 꺼짐.
+ * 켜기: 빌드·Metro 실행 때 EXPO_PUBLIC_YT_BACKGROUND_TEST=1
+ *
+ * 방식은 브레이브의 brave-video-bg-play(-update).js 참고 (원본 mozilla/video-bg-play, MIT).
+ */
+export const YT_BACKGROUND_TEST = process.env.EXPO_PUBLIC_YT_BACKGROUND_TEST === '1';
+
+/**
+ * 퍼가기 플레이어를 최상위 페이지로 여는 주소. Android WebView 는 iframe 안에 스크립트를 넣지 못해
+ * 서버의 /music/youtube/embed 페이지를 거치지 않는다(대신 Referer 헤더를 직접 준다).
+ */
+export function youtubeDirectEmbedUrl(kind: 'playlist' | 'video', ytId: string): string {
+  const id = encodeURIComponent(ytId);
+  const common = 'playsinline=1&autoplay=1&rel=0';
+  return kind === 'playlist'
+    ? `https://www.youtube.com/embed/videoseries?list=${id}&${common}`
+    : `https://www.youtube.com/embed/${id}?${common}`;
+}
+
+export const YT_BACKGROUND_SCRIPT = `(function () {
+  if (window.__mhzBg) return;
+  window.__mhzBg = true;
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+  // 1) 화면 상태: 늘 보이는 것으로
+  Object.defineProperty(Document.prototype, 'hidden', { get: function () { return false; }, configurable: true });
+  Object.defineProperty(Document.prototype, 'visibilityState', { get: function () { return 'visible'; }, configurable: true });
+  if (!ios) {
+    window.addEventListener('visibilitychange', function (e) { e.stopImmediatePropagation(); }, true);
+  }
+
+  // 2) 사용자 활동: 5분마다 마지막 조작 시각 갱신
+  setInterval(function () { if ('_lact' in window) window._lact = Date.now(); }, 5 * 60 * 1000);
+
+  // 알림·잠금화면 플레이어용 (modules/yt-background-test 가 부른다)
+  var lastInput = 0;
+  var video = function () { return document.querySelector('video'); };
+  var api = function () { return document.getElementById('movie_player'); };
+  window.__mhzCtl = {
+    state: function () {
+      var v = video(), p = api();
+      if (!v || !p || !p.getVideoData) return null;
+      var d = p.getVideoData() || {}, list = p.getPlaylist && p.getPlaylist();
+      return { id: d.video_id || '', title: d.title || '', author: d.author || '', t: v.currentTime || 0,
+        dur: isFinite(v.duration) ? v.duration : 0, playing: !v.paused, list: !!(list && list.length > 1) };
+    },
+    play: function () { var v = video(); if (v) v.play().catch(function () {}); },
+    pause: function () { lastInput = Date.now(); var v = video(); if (v) v.pause(); },
+    next: function () { var p = api(); if (p && p.nextVideo) p.nextVideo(); },
+    prev: function () { var p = api(); if (p && p.previousVideo) p.previousVideo(); },
+    seek: function (t) { var v = video(); if (v) v.currentTime = t; }
+  };
+
+  // 3) 사용자가 멈춘 게 아니면 다시 재생 (iOS 제외)
+  if (ios) return;
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (t) {
+    window.addEventListener(t, function () { lastInput = Date.now(); }, true);
+  });
+  document.addEventListener('pause', function (e) {
+    var v = e.target;
+    if (Date.now() - lastInput < 3000) return;
+    setTimeout(function () {
+      if (v.paused && !v.ended && v.readyState >= 2) v.play().catch(function () {});
+    }, 250);
+  }, true);
+})();
+true;`;

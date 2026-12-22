@@ -1,9 +1,27 @@
-import { Linking } from 'react-native';
+import { requireNativeView, requireOptionalNativeModule } from 'expo';
+import { useEffect, type ComponentType } from 'react';
+import { Linking, type ViewProps } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
+import { API_URL } from '../api/client';
+import { YT_BACKGROUND_SCRIPT, YT_BACKGROUND_TEST } from '../player/youtubeBackground';
+
+/** 실험 전용(Android): 앱을 내려도 소리가 막히지 않게 하는 포그라운드 서비스 (modules/yt-background-test) */
+const backgroundService = YT_BACKGROUND_TEST
+  ? requireOptionalNativeModule<{ start(): void; stop(): void }>('YtBackgroundTest')
+  : null;
+/** 앱을 내려도 WebView 가 영상을 멈추지 않게 감싸는 틀 */
+const KeepVisible: ComponentType<ViewProps> | null = backgroundService ? requireNativeView<ViewProps>('YtBackgroundTest') : null;
+
 /** 네이티브 앱용 플레이어. 웹에서는 YoutubePlayer.web.tsx를 사용한다. */
 export function YoutubePlayer({ url }: { url: string }) {
+  useEffect(() => {
+    if (!backgroundService) return;
+    backgroundService.start();
+    return () => backgroundService.stop();
+  }, []);
+
   const onNavigate = (req: ShouldStartLoadRequest) => {
     if (req.url === url || req.url.startsWith('https://www.youtube.com/embed/') || req.url === 'about:blank') return true;
     if (req.isTopFrame === false) return true;
@@ -11,9 +29,11 @@ export function YoutubePlayer({ url }: { url: string }) {
     return false;
   };
 
-  return (
+  const player = (
     <WebView
-      source={{ uri: url }}
+      source={YT_BACKGROUND_TEST ? { uri: url, headers: { Referer: `${API_URL}/` } } : { uri: url }}
+      injectedJavaScriptBeforeContentLoaded={YT_BACKGROUND_TEST ? YT_BACKGROUND_SCRIPT : undefined}
+      webviewDebuggingEnabled={YT_BACKGROUND_TEST}
       style={{ backgroundColor: '#000' }}
       allowsInlineMediaPlayback
       mediaPlaybackRequiresUserAction={false}
@@ -24,4 +44,5 @@ export function YoutubePlayer({ url }: { url: string }) {
       onShouldStartLoadWithRequest={onNavigate}
     />
   );
+  return KeepVisible ? <KeepVisible style={{ flex: 1 }}>{player}</KeepVisible> : player;
 }

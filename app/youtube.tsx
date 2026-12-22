@@ -1,17 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { youtubeEmbedUrl, type YoutubeItem } from '../src/api/youtube';
 import { BackHeader } from '../src/components/BackHeader';
 import { YoutubePlayer } from '../src/components/YoutubePlayer';
-import { cellularAllowed, pause } from '../src/player/controller';
+import { cellularAllowed, pause, stop } from '../src/player/controller';
+import { YT_BACKGROUND_TEST, youtubeDirectEmbedUrl } from '../src/player/youtubeBackground';
 import { loadAdSettingsWithin } from '../src/ads/adSettings';
 import { getAudioAdSession, playPrerollAudioAd, prerollAllowed, stopAudioAd } from '../src/ads/audioAd';
 import { youtubeAdChannelId } from '../src/ads/prerollSettings';
 import { colors, radius } from '../src/theme';
+
+/** 실험 전용(기본 꺼짐) — src/player/youtubeBackground.ts */
+const backgroundTest = YT_BACKGROUND_TEST && Platform.OS !== 'web';
 
 /**
  * 유튜브 재생 화면 (AI 음원 카드에서 들어온다).
@@ -35,6 +39,7 @@ export default function YoutubeScreen() {
   const ownedSession = useRef<number | undefined>(undefined);
 
   useEffect(() => {
+    if (backgroundTest) return; // 실험: 앱을 내려도 플레이어를 없애지 않는다
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
     return () => sub.remove();
   }, []);
@@ -45,7 +50,8 @@ export default function YoutubeScreen() {
     setAdVisible(false);
     setBlocked(false);
     const prepare = async () => {
-      await pause();
+      // 실험: 일시정지만 하면 알림·잠금화면 플레이어에 라디오가 남아 유튜브 곡이 안 보인다
+      await (backgroundTest ? stop() : pause());
       if (!alive) return;
       if (!(await cellularAllowed())) { if (alive) setBlocked(true); return; }
       await loadAdSettingsWithin(1500);
@@ -71,7 +77,7 @@ export default function YoutubeScreen() {
     };
   }, [adChannelId, id]));
 
-  const embedUrl = youtubeEmbedUrl(kind, id);
+  const embedUrl = backgroundTest ? youtubeDirectEmbedUrl(kind, id) : youtubeEmbedUrl(kind, id);
   const playerHeight = Math.round((width * 9) / 16);
 
 
@@ -109,7 +115,9 @@ export default function YoutubeScreen() {
         <View style={styles.note}>
           <Ionicons name="logo-youtube" size={16} color={colors.textSecondary} />
           <Text style={styles.noteText}>
-            유튜브 공식 플레이어로 재생해요. 화면이 켜져 있고 이 화면에 있을 때만 재생되고, 앱을 내리면 멈춰요.
+            {backgroundTest
+              ? '백그라운드 재생 실험 중이에요. 앱을 내려도 이어서 재생되는지 확인하세요.'
+              : '유튜브 공식 플레이어로 재생해요. 화면이 켜져 있고 이 화면에 있을 때만 재생되고, 앱을 내리면 멈춰요.'}
           </Text>
         </View>
       </View>
