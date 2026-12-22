@@ -20,7 +20,7 @@ function runtime() {
   };
   const settings = {
     audioAdUrl: (slot) => 'https://ads.test/' + slot,
-    getPrerollSettings: (id) => slots[pure.exports.prerollGroup(id)],
+    getPrerollSettings: (id) => slots[pure.exports.prerollGroup(id, ['inlive-61545', 'inlive-61546'].includes(id) ? 'asmr' : undefined)],
     prerollMediaScriptNo: (id) => { const s = settings.getPrerollSettings(id); return s.channels[id] || s.mediaScriptNo; },
     getAudioAdSettings: () => ({ launch: { enabled: false } }),
   };
@@ -79,7 +79,7 @@ test('광고 없음은 횟수에 포함하지 않고, 이전 화면의 취소가
 });
 
 
-test('ASMR 재생 시 ASMR 전용 지면과 간격을 사용한다', async () => {
+test('팟캐스트 재생 시 팟캐스트 전용 지면과 간격을 사용한다', async () => {
   const r = runtime();
   const ad = r.playPrerollAudioAd('inlive-61545'); await flush();
   assert.equal(r.requests[0], 'https://ads.test/asmr-rain-slot');

@@ -5,7 +5,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { slotProgress, type ChannelLive } from '../api/client';
-import { frequencyLabel, type Channel } from '../data/channels';
+import { liveLabel, type Channel } from '../data/channels';
 import { playChannelById } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
 import { usePlayerStore } from '../store/player';
@@ -79,7 +79,7 @@ export const ChannelCard = memo(function ChannelCard({
         {channel.name}
       </Text>
       <Text style={styles.sub} numberOfLines={1}>
-        {subtitle ?? now?.title ?? `${frequencyLabel(channel)} 라이브`}
+        {subtitle ?? now?.title ?? liveLabel(channel)}
       </Text>
     </Pressable>
   );

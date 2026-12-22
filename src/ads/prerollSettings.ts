@@ -2,8 +2,8 @@
 export type PrerollSettings = { enabled: boolean; mediaScriptNo: string; minIntervalSec: number; channels: Record<string, string> };
 export type PrerollGroup = 'radio' | 'music' | 'youtube' | 'asmr';
 export const DEFAULT_PREROLL: PrerollSettings = { enabled: true, mediaScriptNo: '93c12425-79c6-4a31-9ac6-cd23c63839a0', minIntervalSec: 10, channels: {} };
-export const ASMR_CHANNEL_IDS = new Set(['inlive-61545', 'inlive-61546', 'inlive-61547', 'inlive-61548', 'inlive-61549']);
-export const prerollGroup = (id: string): PrerollGroup => ASMR_CHANNEL_IDS.has(id) ? 'asmr' : id.startsWith('youtube-') ? 'youtube' : id.startsWith('inlive-') ? 'music' : 'radio';
+/** 팟캐스트는 카테고리로 나눈다: 뮤직 → 뮤직 광고, 그 밖 → 팟캐스트 광고('asmr' — 저장된 설정을 잇기 위한 예전 이름) */
+export const prerollGroup = (id: string, podcastCategory?: string): PrerollGroup => podcastCategory ? (podcastCategory === 'music' ? 'music' : 'asmr') : id.startsWith('youtube-') ? 'youtube' : id.startsWith('inlive-') ? 'music' : 'radio';
 export const youtubeAdChannelId = (kind: 'video' | 'playlist', id: string) => `youtube-${kind}-${id}`;
 export function parsePreroll(raw: unknown): PrerollSettings {
   const v = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};

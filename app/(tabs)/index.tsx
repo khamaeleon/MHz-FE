@@ -31,10 +31,12 @@ import {
   musicRows,
   radioRows,
   aiRows,
-  asmrRows,
+  podcastRows,
+  PODCAST_SUBCATEGORIES,
   favoriteRows,
   type Group,
   type MusicCategoryId,
+  type PodcastCategoryId,
   type Row,
 } from '../../src/components/channelRows';
 import { LiveHero, LiveHeroCompact } from '../../src/components/LiveHero';
@@ -42,8 +44,8 @@ import { BrandLogo } from '../../src/components/Logo';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { YoutubeCard } from '../../src/components/YoutubeCard';
 import { isChannelActive, useActiveChannels } from '../../src/data/activeChannels';
-import { CATEGORIES, getChannel } from '../../src/data/channels';
-import { musicCategory, useHiddenInstationVersion, useLiveRooms } from '../../src/data/musicChannels';
+import { CATEGORIES, getChannel, isMusicOrPodcast } from '../../src/data/channels';
+import { isLiveChannelId, podcastCategory, useLiveRooms, usePodcasts } from '../../src/data/musicChannels';
 import { usePreviewGroup } from '../../src/preview';
 import { usePlayerStore } from '../../src/store/player';
 import { usePrefs } from '../../src/store/prefs';
@@ -79,7 +81,7 @@ function Chips<T extends string>({
 }
 
 /**
- * 대카테고리: 지상파 라디오(LIVE) | Music | AI 음원 ˅ List(HOT) | 즐겨찾기 | ASMR — 사이에 얇은 세로 구분선,
+ * 대카테고리: 지상파 라디오(LIVE) | Music | AI 음원 ˅ List(HOT) | 즐겨찾기 | 팟캐스트 — 사이에 얇은 세로 구분선,
  * 메뉴 오른쪽 위에 빨간 배지. 고른 것은 흰 글자, 나머지는 회색. 좁은 화면에서는 옆으로 밀린다.
  */
 function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => void }) {
@@ -125,7 +127,8 @@ const MINI_SPACE = 64;
 /**
  * LIVE 탭: 상단 플레이어 카드(지금 듣는 채널 — 라디오·뮤직 모두) + 대카테고리(라디오 | 뮤직) + 분류 칩 + 카드 목록.
  * - 라디오: 방송사 분류 칩, 방송 이미지 카드(편성 정보는 GET /channels)
- * - 뮤직: 인라이브 인스테이션(24시간, src/data/musicChannels.ts) + 인라이브 회원 라이브 방송(MHz-BE /music/inlive/live)
+ * - 뮤직: 팟캐스트 '뮤직' 카테고리 채널(src/data/musicChannels.ts) + 인라이브 회원 라이브 방송(MHz-BE /music/inlive/live)
+ * - 팟캐스트: 어드민에서 등록한 채널을 카테고리별로(MHz-BE /podcasts)
  * 카드가 화면 위로 스크롤되어 사라지면 대카테고리·분류 칩은 상단에 고정되고, 작은 재생 바는 탭바 바로 위에 뜬다.
  * 목록은 줄(Row) 단위(src/components/channelRows.ts) — 뮤직의 구역 제목이 한 줄을 다 쓰게.
  */
@@ -133,9 +136,12 @@ export default function LiveScreen() {
   const lastId = usePrefs((s) => s.recentChannels[0]);
   const currentId = usePlayerStore((s) => s.currentId);
   // 처음엔 지금 듣는 채널 쪽(뮤직 채널을 듣다가 앱을 열면 뮤직)
-  const [group, setGroup] = useState<Group>(() =>
-    currentId?.startsWith('inlive-') ? (musicCategory(currentId) === 'asmr' ? 'asmr' : 'music') : 'radio',
-  );
+  const [group, setGroup] = useState<Group>(() => {
+    if (!currentId) return 'radio';
+    const category = podcastCategory(currentId);
+    if (category) return category === 'music' ? 'music' : 'podcast';
+    return isLiveChannelId(currentId) ? 'music' : 'radio';
+  });
   // 어드민 미리보기: 어드민에서 보는 채널 관리 탭에 맞춰 대카테고리를 바꾼다(src/preview.ts)
   const previewGroup = usePreviewGroup();
   useEffect(() => {
@@ -143,6 +149,7 @@ export default function LiveScreen() {
   }, [previewGroup]);
   const [categoryId, setCategoryId] = useState('all');
   const [musicCategoryId, setMusicCategoryId] = useState<MusicCategoryId>('all');
+  const [podcastCategoryId, setPodcastCategoryId] = useState<PodcastCategoryId>('all');
   const [liveTag, setLiveTag] = useState<string | null>(null);
   const live = useChannelsLive();
   const tick = useNowTick();
@@ -153,14 +160,14 @@ export default function LiveScreen() {
   // 뮤직·AI음원모음 데이터는 그 대카테고리를 보고 있을 때만 받는다
   const isMusic = group === 'music';
   const isAi = group === 'ai';
-  const isAsmr = group === 'asmr';
+  const isPodcast = group === 'podcast';
   const isFavorites = group === 'favorites';
   const favorites = usePrefs((s) => s.favorites);
   const liveRooms = useLiveRooms();
-  // 즐겨찾기에는 인스테이션·라이브 방송국도 있어서 뮤직 데이터를 같이 받는다
-  const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic || isAsmr || isFavorites, isMusic || isFavorites);
-  const songs = useInstationSongs(isMusic || isAsmr || isFavorites);
-  const hiddenInstation = useHiddenInstationVersion(); // 어드민에서 끈 인스테이션이 바뀌면 다시 그린다
+  const podcasts = usePodcasts(); // 어드민에서 채널이 바뀌면 다시 그린다
+  // 즐겨찾기에는 라이브 방송국도 있어서 라이브 목록을 같이 받는다
+  const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic || isFavorites);
+  const songs = useInstationSongs(isMusic || isPodcast || isFavorites);
   const youtube = useYoutubeItems(isAi);
 
   // 하단 탭바로 다른 탭에서 LIVE 로 옮겨 왔을 때만 광고를 새로 받는다(플레이어·검색에서 돌아올 때는 그대로).
@@ -195,7 +202,7 @@ export default function LiveScreen() {
   const heroLive = live.get(hero.id);
   // 뮤직 채널이면 지금 곡(인스테이션) 또는 방 제목(라이브)을 큰 카드에
   const heroMusic = useMusicStatus(hero);
-  const heroLine = hero.broadcaster === 'inlive' ? (heroMusic?.song ?? hero.subtitle ?? null) : null;
+  const heroLine = isMusicOrPodcast(hero) ? (heroMusic?.song ?? hero.subtitle ?? null) : null;
 
   const showAllLive = useCallback(() => {
     setMusicCategoryId('live');
@@ -208,13 +215,14 @@ export default function LiveScreen() {
     () =>
       isAi
         ? aiRows({ youtube: youtubeItems, loading: youtube.loading, error: youtube.error, reload: reloadYoutube })
-        : isAsmr
-        ? asmrRows({ songs, showAds: adAreas.liveNative })
+        : isPodcast
+        ? podcastRows({ categoryId: podcastCategoryId, podcasts, songs, showAds: adAreas.liveNative })
         : isFavorites
-        ? favoriteRows({ favorites, channels: all, live, liveRooms, songs, showAds: adAreas.liveNative })
+        ? favoriteRows({ favorites, channels: all, live, liveRooms, podcasts, songs, showAds: adAreas.liveNative })
         : isMusic
         ? musicRows({
             categoryId: musicCategoryId,
+            podcasts,
             liveTag,
             live: liveRooms,
             liveState,
@@ -226,7 +234,7 @@ export default function LiveScreen() {
         : radioRows({ channels: all, categoryId, live, showAds: adAreas.liveNative }),
     // reloadYoutube 는 매번 새 함수라 넣지 않는다(목록이 계속 다시 만들어지지 않게)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isAi, isAsmr, isFavorites, favorites, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, hiddenInstation, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
+    [isAi, isPodcast, podcastCategoryId, podcasts, isFavorites, favorites, isMusic, musicCategoryId, liveTag, liveRooms, liveState, reloadLive, showAllLive, songs, all, categoryId, live, youtubeItems, youtube.loading, youtube.error, adAreas.liveNative],
   );
   const tags = useMemo(() => liveTags(liveRooms), [liveRooms]);
 
@@ -263,12 +271,14 @@ export default function LiveScreen() {
               />
             )}
           </>
-        ) : isAi || isAsmr || isFavorites ? null : (
+        ) : isPodcast ? (
+          <Chips items={PODCAST_SUBCATEGORIES} value={podcastCategoryId} onChange={setPodcastCategoryId} />
+        ) : isAi || isFavorites ? null : (
           <Chips items={CATEGORIES} value={categoryId} onChange={setCategoryId} />
         )}
       </View>
     ),
-    [group, isMusic, isAi, isAsmr, isFavorites, musicCategoryId, tags, liveTag, categoryId],
+    [group, isMusic, isAi, isPodcast, isFavorites, musicCategoryId, podcastCategoryId, tags, liveTag, categoryId],
   );
 
   // 아래 값들은 바뀔 때만 새로 만든다. 매번 새로 만들면 목록이 카드 전체를 다시 그려서 터치가 늦어진다

@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { playLaunchAudioAd } from '../src/ads/audioAd';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { loadAdSettingsForLaunch, loadAdSettingsWithin } from '../src/ads/adSettings';
+import { usePodcastsSync } from '../src/api/podcasts';
 import { activeChannels, isChannelActive } from '../src/data/activeChannels';
 import { initAds } from '../src/ads/init';
 import { isPreview, startPreviewListener } from '../src/preview';
@@ -54,6 +55,7 @@ export default function RootLayout() {
   const unmountSplash = useCallback(() => setSplashMounted(false), []);
   // 잠금화면·알림 플레이어에 지금 방송 프로그램 제목·이미지
   useNowPlayingSync();
+  usePodcastsSync();
 
   useEffect(() => {
     (async () => {

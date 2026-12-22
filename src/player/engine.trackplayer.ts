@@ -71,7 +71,7 @@ const engine: Engine = {
       artist: `${BROADCASTER_LABEL[channel.broadcaster]} · ${frequencyLabel(channel)}`,
       artwork: ARTWORK,
       ...(info ? trackMeta(info) : null),
-      isLiveStream: true,
+      isLiveStream: !channel.onDemand,
     });
     if (!isLatest()) return;
     await TrackPlayer.play();
@@ -79,6 +79,13 @@ const engine: Engine = {
 
   async pause() {
     await TrackPlayer.pause();
+  },
+
+  async resume(channelId) {
+    const { state } = await TrackPlayer.getPlaybackState();
+    if (state !== State.Paused || (await TrackPlayer.getActiveTrack())?.id !== channelId) return false;
+    await TrackPlayer.play();
+    return true;
   },
 
   async stop() {

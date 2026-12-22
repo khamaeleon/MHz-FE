@@ -3,7 +3,7 @@ import { create } from 'zustand';
 
 import { applyChannelOrder } from './channelOrder';
 import { CHANNELS, type Channel } from './channels';
-import { getLiveChannel, isInstationHidden, isLiveChannelId, isMusicChannelId } from './musicChannels';
+import { getLiveChannel, isLiveChannelId, isPodcastChannelId, podcasts } from './musicChannels';
 
 /**
  * 서버에서 켜 둔 채널(어드민 페이지 '채널' 탭). GET /channels 는 켜진 채널만 내려 주므로
@@ -22,9 +22,8 @@ export function setActiveChannelIds(ids: string[]) {
 }
 
 export function isChannelActive(id: string): boolean {
-  // 뮤직 채널(인라이브)은 서버 채널 목록에 없으므로 늘 켜진 것으로 본다
-  // 인스테이션은 어드민 '뮤직 채널' 탭에서 끈 것만 빼고 켜짐
-  if (isMusicChannelId(id)) return !isInstationHidden(id);
+  // 팟캐스트 채널(뮤직 포함)은 GET /podcasts 목록에 있을 때만(어드민에서 끄거나 지우면 빠진다)
+  if (isPodcastChannelId(id)) return podcasts().some((p) => p.channel.id === id);
   // 인라이브 라이브 방송은 지금 받아 둔 목록에 있을 때만(끝난 방송·아직 목록을 못 받음 → 자동 재생은 첫 라디오 채널로)
   if (isLiveChannelId(id)) return getLiveChannel(id) !== undefined;
   const ids = useActiveStore.getState().ids;

@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackHeader } from '../src/components/BackHeader';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { useActiveChannels } from '../src/data/activeChannels';
-import { frequencyLabel, getChannel } from '../src/data/channels';
+import { getChannel, liveLabel } from '../src/data/channels';
+import { isLiveChannelId, isPodcastChannelId, usePodcasts } from '../src/data/musicChannels';
 import { playChannelById } from '../src/player/controller';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
@@ -16,9 +17,16 @@ export default function FavoritesScreen() {
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
   const currentId = usePlayerStore((s) => s.currentId);
   const all = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
+  const podcasts = usePodcasts();
   const channels = favorites
-    // 라디오는 켜진 채널만, 뮤직은 인스테이션 + 지금 방송 중인 라이브(뮤직 탭을 열면 목록을 받는다)
-    .map((id) => all.find((c) => c.id === id) ?? (id.startsWith('inlive-') ? getChannel(id) : undefined))
+    // 라디오·팟캐스트(뮤직 포함)는 켜진 채널만, 라이브는 지금 방송 중인 라이브(뮤직 탭을 열면 목록을 받는다)
+    .map((id) =>
+      isPodcastChannelId(id)
+        ? podcasts.find((p) => p.channel.id === id)?.channel
+        : isLiveChannelId(id)
+          ? getChannel(id)
+          : all.find((c) => c.id === id),
+    )
     .filter((c): c is (typeof all)[number] => Boolean(c));
 
   return (
@@ -40,7 +48,7 @@ export default function FavoritesScreen() {
                 <Text style={[styles.name, current && { color: colors.primary }]}>{item.name}</Text>
                 <View style={styles.subRow}>
                   <View style={styles.dot} />
-                  <Text style={styles.sub}>{frequencyLabel(item)} 라이브</Text>
+                  <Text style={styles.sub}>{liveLabel(item)}</Text>
                 </View>
               </View>
               <Pressable hitSlop={10} onPress={() => toggleFavorite(item.id)}>

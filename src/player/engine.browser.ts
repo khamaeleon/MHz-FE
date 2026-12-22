@@ -121,6 +121,12 @@ const engine: Engine = {
     audio?.pause();
   },
 
+  async resume(channelId) {
+    if (!audio?.src || !audio.paused || audio.ended || currentChannelId !== channelId) return false;
+    await audio.play();
+    return true;
+  },
+
   async stop() {
     detach();
     setStatus({ isPlaying: false, isBuffering: false });

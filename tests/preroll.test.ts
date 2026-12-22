@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ASMR_CHANNEL_IDS, canPlayPreroll, parsePreroll, prerollGroup, youtubeAdChannelId } from '../src/ads/prerollSettings.ts';
+import { canPlayPreroll, parsePreroll, prerollGroup, youtubeAdChannelId } from '../src/ads/prerollSettings.ts';
 
 test('라디오·뮤직·유튜브 광고 그룹과 안정적인 채널 식별자', () => {
   assert.equal(prerollGroup('kbs-1radio'), 'radio');
@@ -30,9 +30,10 @@ test('다른 탭에서 광고를 들어도 목적지 탭의 횟수 제한을 적
 });
 
 
-test('ASMR 5채널은 뮤직과 별도 광고 그룹·횟수 제한을 사용한다', () => {
-  assert.equal(ASMR_CHANNEL_IDS.size, 5);
-  for (const id of ASMR_CHANNEL_IDS) assert.equal(prerollGroup(id), 'asmr');
+test('팟캐스트는 뮤직 카테고리만 뮤직 광고, 나머지는 별도 광고 그룹·횟수 제한을 사용한다', () => {
+  for (const category of ['economy', 'drama', 'novel', 'ebook', 'asmr']) assert.equal(prerollGroup('podcast-1', category), 'asmr');
+  assert.equal(prerollGroup('podcast-1', 'music'), 'music');
+  assert.equal(prerollGroup('inlive-61545', 'asmr'), 'asmr');
   assert.equal(prerollGroup('inlive-61539'), 'music');
   const asmr = parsePreroll({ min_interval_sec: 120 });
   const music = parsePreroll({ min_interval_sec: 10 });

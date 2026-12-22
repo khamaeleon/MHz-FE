@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { Channel } from '../data/channels';
-import { MUSIC_CHANNELS } from '../data/musicChannels';
+import { usePodcasts } from '../data/musicChannels';
 import { parseShoutcast7, statusUrl, type ShoutcastStatus } from '../music/shoutcast';
 
 /**
@@ -66,15 +66,17 @@ export function useMusicStatus(channel: Channel | undefined | null): ShoutcastSt
   return status;
 }
 
-/** 화면이 보이고 enabled 인 동안 인스테이션 17채널의 지금 곡을 30초마다 받는다 (채널 id → 곡) */
+/** 화면이 보이고 enabled 인 동안 인라이브 인스테이션의 지금 곡을 30초마다 받는다 (채널 id → 곡) */
 export function useInstationSongs(enabled: boolean): Record<string, string | null> {
   const [songs, setSongs] = useState<Record<string, string | null>>({});
+  const list = usePodcasts();
   useFocusEffect(
     useCallback(() => {
       if (!enabled) return;
       let alive = true;
+      const stations = list.map((p) => p.channel).filter((c) => c.broadcaster === 'inlive');
       const load = () =>
-        Promise.all(MUSIC_CHANNELS.map(async (c) => [c.id, (await getMusicStatus(c))?.song ?? null] as const)).then(
+        Promise.all(stations.map(async (c) => [c.id, (await getMusicStatus(c))?.song ?? null] as const)).then(
           (entries) => alive && setSongs(Object.fromEntries(entries)),
         );
       void load();
@@ -83,7 +85,7 @@ export function useInstationSongs(enabled: boolean): Record<string, string | nul
         alive = false;
         clearInterval(timer);
       };
-    }, [enabled]),
+    }, [enabled, list]),
   );
   return songs;
 }

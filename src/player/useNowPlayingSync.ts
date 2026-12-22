@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { API_URL, isApiConfigured, useChannelsLive } from '../api/client';
 import { useMusicStatus } from '../api/musicNow';
-import { BROADCASTER_LABEL, frequencyLabel, getChannel } from '../data/channels';
+import { BROADCASTER_LABEL, frequencyLabel, getChannel, isMusicOrPodcast } from '../data/channels';
 import { usePlayerStore } from '../store/player';
 import { setNowPlaying } from './engine';
 
@@ -28,12 +28,14 @@ export function useNowPlayingSync() {
   useEffect(() => {
     const channel = getChannel(currentId);
     if (!channel) return;
-    // 뮤직 채널(인라이브): 제목 = 지금 곡, 부제 = 채널 이름, 이미지 = 채널 이미지
-    if (channel.broadcaster === 'inlive') {
+    // 인라이브·팟캐스트: 제목 = 지금 곡(회차 제목), 부제 = 채널 이름, 이미지 = 채널 이미지
+    if (isMusicOrPodcast(channel)) {
+      // 팟캐스트 스트림의 부제는 채널 설명이라 제목으로 쓰지 않는다
+      const subtitle = channel.broadcaster === 'podcast' && !channel.onDemand ? undefined : channel.subtitle;
       void setNowPlaying({
         channelId: channel.id,
-        title: music?.song ?? channel.subtitle ?? channel.name,
-        artist: music?.song || channel.subtitle ? channel.name : frequencyLabel(channel),
+        title: music?.song ?? subtitle ?? channel.name,
+        artist: music?.song || subtitle ? channel.name : frequencyLabel(channel),
         artworkUrl: channel.cover ?? null,
       });
       return;
