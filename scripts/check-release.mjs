@@ -27,7 +27,7 @@ for (const key of ['androidAppId', 'iosAppId']) {
 if (problems.length) {
   console.error('\n✖ 스토어 출시 전에 고쳐야 해요 (app.json):');
   for (const p of problems) console.error(`  - ${p}`);
-  console.error('  AdMob 콘솔에서 앱(com.adpilot.mhz)을 등록하고 받은 App ID 를 넣으세요.\n');
+  console.error('  AdMob 콘솔에서 앱(com.m6media.mhz)을 등록하고 받은 App ID 를 넣으세요.\n');
   process.exit(1);
 }
 console.log('✔ 출시 설정 확인 완료');
