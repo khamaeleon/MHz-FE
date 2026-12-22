@@ -1,4 +1,4 @@
-package com.adpilot.mhz.ytbackground
+package com.m6media.mhz.ytbackground
 
 import android.app.Notification
 import android.app.NotificationChannel

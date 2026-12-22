@@ -1,6 +1,6 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["com.adpilot.mhz.ytbackground.YtBackgroundModule"]
+    "modules": ["com.m6media.mhz.ytbackground.YtBackgroundModule"]
   }
 }

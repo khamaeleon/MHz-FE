@@ -1,4 +1,4 @@
-package com.adpilot.mhz.ytbackground
+package com.m6media.mhz.ytbackground
 
 import android.content.Context
 import android.view.View
