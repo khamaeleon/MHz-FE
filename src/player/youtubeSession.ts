@@ -6,12 +6,13 @@ import { youtubeAdChannelId } from '../ads/prerollSettings';
 import type { YoutubeItem } from '../api/youtube';
 import { clearYoutube, useYoutubeStore } from '../store/youtube';
 import { cellularAllowed, suspendRadio } from './controller';
+import { YT_BACKGROUND_TEST } from './youtubeBackground';
 import { stepItem, type YoutubeCommand } from './youtubeMessage';
 
 /**
  * 상단 플레이어(LIVE 탭)에서 유튜브 재생. 라디오와 동시에 나오지 않는다:
  * 유튜브를 열면 라디오를 멈추고, 라디오를 틀면 controller 가 유튜브를 닫는다.
- * YouTube 정책 때문에 플레이어가 보이는 동안만 재생한다(다른 화면·백그라운드에서는 멈춤, 돌아오면 처음부터).
+ * 목록을 내려 영상이 안 보이거나 다른 화면·백그라운드로 가도 재생은 이어진다(youtubeBackground.ts 에서 끌 수 있음).
  */
 
 const get = useYoutubeStore.getState;
@@ -38,7 +39,8 @@ async function prepare() {
   const token = get().token + 1;
   set({ token, phase: 'loading', status: null });
   const stale = () => get().token !== token;
-  await suspendRadio().catch(() => undefined);
+  // 백그라운드 재생이면 라디오 알림을 내려서 알림·잠금화면 플레이어가 둘이 되지 않게 한다
+  await suspendRadio(YT_BACKGROUND_TEST).catch(() => undefined);
   await loadAdSettingsWithin(1500).catch(() => undefined);
   const item = get().item;
   if (stale() || !item) return;
@@ -72,14 +74,25 @@ export function closeYoutube() {
   skipYoutubeAd();
 }
 
-/** LIVE 화면을 벗어남: 고른 것은 기억하고 재생만 멈춘다 */
+/** LIVE 화면을 벗어남. 백그라운드 재생이면 이어서 재생한다 */
+export function leaveYoutube() {
+  if (YT_BACKGROUND_TEST) send?.('left');
+  else suspendYoutube();
+}
+
+/** LIVE 화면으로 돌아옴 */
+export function returnYoutube() {
+  if (!YT_BACKGROUND_TEST) void resumeYoutube();
+}
+
+/** 고른 것은 기억하고 재생만 멈춘다 */
 export function suspendYoutube() {
   if (!get().item) return;
   set({ token: get().token + 1, phase: 'idle', status: null });
   skipYoutubeAd();
 }
 
-/** LIVE 화면으로 돌아옴 / 멈춘 상태에서 재생 */
+/** 멈춘 상태에서 다시 재생 */
 export async function resumeYoutube(fromUser = false) {
   if (!get().item || get().phase !== 'idle') return;
   if (!(await cellularAllowed(fromUser))) return;

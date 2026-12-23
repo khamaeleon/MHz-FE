@@ -23,7 +23,7 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /**
- * [실험 전용] 소리는 WebView 가 낸다. 이 서비스는 앱을 내린 뒤에도 소리가 허용되게 자리를 지키고
+ * 소리는 WebView 가 낸다. 이 서비스는 앱을 내린 뒤에도 소리가 허용되게 자리를 지키고
  * (Android 17 은 mediaPlayback 포그라운드 서비스가 없는 앱의 백그라운드 소리를 막는다),
  * 알림·잠금화면 플레이어에 지금 재생 중인 유튜브 곡을 보여 준다.
  */
@@ -47,9 +47,9 @@ class YtBackgroundService : Service() {
     super.onCreate()
     instance = this
     getSystemService(NotificationManager::class.java).createNotificationChannel(
-      NotificationChannel(CHANNEL_ID, "유튜브 백그라운드 실험", NotificationManager.IMPORTANCE_LOW)
+      NotificationChannel(CHANNEL_ID, "유튜브 재생", NotificationManager.IMPORTANCE_LOW)
     )
-    session = MediaSession(this, "MHzYouTubeTest").apply {
+    session = MediaSession(this, "MHzYouTube").apply {
       setCallback(object : MediaSession.Callback() {
         override fun onPlay() = send("play()")
         override fun onPause() = send("pause()")

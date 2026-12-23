@@ -1,11 +1,11 @@
 /**
- * [실험 전용 — 배포 금지] 유튜브 백그라운드 재생 확인.
- * 유튜브 정책은 앱을 내린 뒤의 재생을 금지한다. 기기에서 동작을 확인하려고만 쓰고, 기본은 꺼짐.
- * 켜기: 빌드·Metro 실행 때 EXPO_PUBLIC_YT_BACKGROUND_TEST=1
+ * 유튜브 백그라운드 재생: 앱을 내리거나 화면을 꺼도, 앱 안에서 다른 화면으로 가도 이어서 재생한다.
+ * 유튜브 정책은 이런 재생을 금지한다(API 차단·스토어 심사 위험). 사용자가 알고 포함하기로 결정(2026-12-23).
+ * 끄기: 빌드·Metro 실행 때 EXPO_PUBLIC_YT_BACKGROUND_TEST=0 → LIVE 화면에 있을 때만 재생
  *
  * 방식은 브레이브의 brave-video-bg-play(-update).js 참고 (원본 mozilla/video-bg-play, MIT).
  */
-export const YT_BACKGROUND_TEST = process.env.EXPO_PUBLIC_YT_BACKGROUND_TEST === '1';
+export const YT_BACKGROUND_TEST = process.env.EXPO_PUBLIC_YT_BACKGROUND_TEST !== '0';
 
 /**
  * 퍼가기 플레이어를 최상위 페이지로 여는 주소. Android WebView 는 iframe 안에 스크립트를 넣지 못해
@@ -35,7 +35,7 @@ export const YT_BACKGROUND_SCRIPT = `(function () {
   setInterval(function () { if ('_lact' in window) window._lact = Date.now(); }, 5 * 60 * 1000);
 
   // 알림·잠금화면 플레이어용 (modules/yt-background-test 가 부른다)
-  var lastInput = 0;
+  var leftAt = 0;
   var video = function () { return document.querySelector('video'); };
   var api = function () { return document.getElementById('movie_player'); };
   window.__mhzCtl = {
@@ -47,20 +47,29 @@ export const YT_BACKGROUND_SCRIPT = `(function () {
         dur: isFinite(v.duration) ? v.duration : 0, playing: !v.paused, list: !!(list && list.length > 1) };
     },
     play: function () { var v = video(); if (v) v.play().catch(function () {}); },
-    pause: function () { lastInput = Date.now(); var v = video(); if (v) v.pause(); },
+    pause: function () { leftAt = 0; var v = video(); if (v) v.pause(); },
     next: function () { var p = api(); if (p && p.nextVideo) p.nextVideo(); },
     prev: function () { var p = api(); if (p && p.previousVideo) p.previousVideo(); },
-    seek: function (t) { var v = video(); if (v) v.currentTime = t; }
+    seek: function (t) { var v = video(); if (v) v.currentTime = t; },
+    // 앱을 내리는 순간·다른 화면으로 가는 순간 앱이 부른다
+    left: function () { leftAt = Date.now(); }
   };
 
-  // 3) 사용자가 멈춘 게 아니면 다시 재생 (iOS 제외)
+  // 앱 화면의 재생 버튼·진행 바용: 상태가 바뀌면 알린다 (src/player/youtubeMessage.ts)
+  var last = '';
+  setInterval(function () {
+    var s = window.__mhzCtl.state();
+    if (!s || !window.ReactNativeWebView) return;
+    var out = JSON.stringify({ type: 'mhz-yt', state: s.playing ? 1 : 2, time: Math.floor(s.t), duration: Math.floor(s.dur) });
+    if (out !== last) window.ReactNativeWebView.postMessage(last = out);
+  }, 500);
+
+  // 3) 앱을 내린 직후에 멈추면 다시 재생 (iOS 제외). 그 밖의 멈춤은 그대로 둔다 —
+  //    다른 앱이 음악을 틀거나 전화가 와서 멈춘 것을 되살리면 소리가 겹친다
   if (ios) return;
-  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (t) {
-    window.addEventListener(t, function () { lastInput = Date.now(); }, true);
-  });
   document.addEventListener('pause', function (e) {
     var v = e.target;
-    if (Date.now() - lastInput < 3000) return;
+    if (Date.now() - leftAt > 5000) return;
     setTimeout(function () {
       if (v.paused && !v.ended && v.readyState >= 2) v.play().catch(function () {});
     }, 250);

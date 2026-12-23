@@ -1,5 +1,5 @@
 /** 유튜브 퍼가기 페이지(MHz-BE /music/youtube/embed)와 주고받는 메시지 해석. 앱 모듈에 의존하지 않는다. */
-export type YoutubeCommand = 'play' | 'pause';
+export type YoutubeCommand = 'play' | 'pause' | 'left';
 export type YoutubeStatus = { playing: boolean; time: number; duration: number };
 
 const seconds = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);

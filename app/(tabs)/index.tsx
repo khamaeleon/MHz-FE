@@ -39,7 +39,7 @@ import {
   type PodcastCategoryId,
   type Row,
 } from '../../src/components/channelRows';
-import { LiveHero, LiveHeroCompact, YoutubeHero } from '../../src/components/LiveHero';
+import { LiveHero, LiveHeroCompact, YoutubeCompact, YoutubeHero } from '../../src/components/LiveHero';
 import { BrandLogo } from '../../src/components/Logo';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { YoutubeCard } from '../../src/components/YoutubeCard';
@@ -47,7 +47,7 @@ import { isChannelActive, useActiveChannels } from '../../src/data/activeChannel
 import { CATEGORIES, getChannel, isMusicOrPodcast } from '../../src/data/channels';
 import { isLiveChannelId, podcastCategory, useLiveRooms, usePodcasts } from '../../src/data/musicChannels';
 import { usePreviewGroup } from '../../src/preview';
-import { resumeYoutube, suspendYoutube } from '../../src/player/youtubeSession';
+import { leaveYoutube, returnYoutube } from '../../src/player/youtubeSession';
 import { usePlayerStore } from '../../src/store/player';
 import { useYoutubeStore } from '../../src/store/youtube';
 import { usePrefs } from '../../src/store/prefs';
@@ -210,13 +210,12 @@ export default function LiveScreen() {
   const heroMusic = useMusicStatus(hero);
   const heroLine = isMusicOrPodcast(hero) ? (heroMusic?.song ?? hero.subtitle ?? null) : null;
 
-  // 유튜브를 고르면 같은 자리의 플레이어가 유튜브로 바뀐다. 이 화면이 보일 때만 재생한다(YouTube 정책)
+  // 유튜브를 고르면 같은 자리의 플레이어가 유튜브로 바뀐다. 다른 화면으로 가도 이어서 재생한다
   const youtubeItem = useYoutubeStore((s) => s.item);
-  const youtubeOn = youtubeItem !== null;
   useFocusEffect(
     useCallback(() => {
-      void resumeYoutube();
-      return suspendYoutube;
+      returnYoutube();
+      return leaveYoutube;
     }, []),
   );
   useEffect(() => {
@@ -260,12 +259,14 @@ export default function LiveScreen() {
   // 상단 카드의 아래 끝 위치. 스크롤이 여기를 넘으면 작은 고정 바를 보여 준다
   const heroBottom = useRef(0);
   const [collapsed, setCollapsed] = useState(false);
+  const scrollY = useRef(0);
+  const updateCollapsed = useCallback(() => setCollapsed(heroBottom.current > 0 && scrollY.current > heroBottom.current), []);
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // 유튜브는 목록 밖에 고정돼 있어 목록이 조금만 올라가도 분류 칩을 고정한다
-    const limit = youtubeOn ? 0 : heroBottom.current;
-    const next = (youtubeOn || limit > 0) && e.nativeEvent.contentOffset.y > limit;
-    if (next !== collapsed) setCollapsed(next);
+    scrollY.current = e.nativeEvent.contentOffset.y;
+    updateCollapsed();
   };
+  const listRef = useRef<FlatList<Row>>(null);
+  const scrollToTop = useCallback(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), []);
 
   // 대카테고리 + 분류 칩 (목록 위·스크롤 후 상단 고정 바가 같이 쓴다)
   const filters = useMemo(
@@ -306,15 +307,23 @@ export default function LiveScreen() {
   const header = useMemo(
     () => (
       <View>
-        {!youtubeOn && (
-          <View onLayout={(e) => (heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <View
+          // 라디오 ↔ 유튜브로 바뀌면 높이가 달라져 여기서 다시 판단한다
+          onLayout={(e) => {
+            heroBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+            updateCollapsed();
+          }}
+        >
+          {youtubeItem ? (
+            <YoutubeHero item={youtubeItem} />
+          ) : (
             <LiveHero channel={hero} live={heroLive} tick={tick} musicLine={heroLine} />
-          </View>
-        )}
+          )}
+        </View>
         {filters}
       </View>
     ),
-    [youtubeOn, hero, heroLive, tick, heroLine, filters],
+    [youtubeItem, hero, heroLive, tick, heroLine, filters, updateCollapsed],
   );
   const renderItem = useCallback(
     ({ item }: { item: Row }) => {
@@ -378,14 +387,9 @@ export default function LiveScreen() {
         left={<BrandLogo height={22} />}
         actions={[{ icon: 'search', onPress: () => router.push('/search') }]}
       />
-      {/* 유튜브 플레이어는 재생 중에 가려지면 안 돼서 스크롤되지 않게 목록 위에 둔다 */}
-      {youtubeItem && (
-        <View style={styles.pinned}>
-          <YoutubeHero item={youtubeItem} />
-        </View>
-      )}
       <View style={styles.body}>
         <FlatList<Row>
+          ref={listRef}
           data={rows}
           onScroll={onScroll}
           scrollEventThrottle={32}
@@ -395,29 +399,33 @@ export default function LiveScreen() {
             isMusic ? <Text style={styles.credit}>음악 제공: 인라이브</Text> : isAi ? <Text style={styles.credit}>YouTube 공식 플레이어로 재생</Text> : undefined
           }
           // 나란히 놓인 하단 플레이어와 메뉴에 마지막 항목이 가리지 않도록 여백을 둔다.
-          contentContainerStyle={[styles.list, youtubeOn && { paddingTop: 0 }, { paddingBottom: Math.max(bottomSpace, playerBottom + miniHeight + 16) }]}
+          contentContainerStyle={[styles.list, { paddingBottom: Math.max(bottomSpace, playerBottom + miniHeight + 16) }]}
           renderItem={renderItem}
           initialNumToRender={8}
           // Android FlatList 기본값(true)은 화면 밖 칸을 뷰 트리에서 떼어 둔다. 그 사이에 AdMob 네이티브 광고가 연결을
           // 시도하면 라이브러리가 '부모 없음'으로 건너뛰고 다시 안 해서, 화면 아래 광고 칸이 이미지·클릭 없이 제목만 보였다
           removeClippedSubviews={false}
         />
+        {/* 위: 대카테고리·분류 칩 고정 */}
         {collapsed && (
-          <>
-            {/* 위: 대카테고리·분류 칩 고정 */}
-            <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(120)} style={styles.sticky}>
-              {filters}
-            </Animated.View>
-            {/* 아래: 네비게이션 버튼 왼쪽에 작은 재생 바를 나란히 배치한다. 유튜브는 플레이어가 늘 위에 있어 필요 없다 */}
-            {!youtubeOn && <Animated.View
-              entering={FadeIn.duration(150)}
-              exiting={FadeOut.duration(120)}
-              onLayout={(event) => setMiniHeight(event.nativeEvent.layout.height)}
-              style={[styles.mini, { bottom: playerBottom + Math.max(0, (FAB_SIZE - miniHeight) / 2) }]}
-            >
+          <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(120)} style={styles.sticky}>
+            {filters}
+          </Animated.View>
+        )}
+        {/* 아래: 네비게이션 버튼 왼쪽에 작은 재생 바를 나란히 배치한다. */}
+        {collapsed && (
+          <Animated.View
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(120)}
+            onLayout={(event) => setMiniHeight(event.nativeEvent.layout.height)}
+            style={[styles.mini, { bottom: playerBottom + Math.max(0, (FAB_SIZE - miniHeight) / 2) }]}
+          >
+            {youtubeItem ? (
+              <YoutubeCompact item={youtubeItem} onPress={scrollToTop} />
+            ) : (
               <LiveHeroCompact channel={hero} live={heroLive} tick={tick} subtitle={heroLine} />
-            </Animated.View>}
-          </>
+            )}
+          </Animated.View>
         )}
       </View>
     </SafeAreaView>
@@ -427,7 +435,6 @@ export default function LiveScreen() {
 const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
-  pinned: { paddingHorizontal: 16, paddingTop: 4 },
   list: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
   row: { flexDirection: 'row', gap: 12 },
   // 스크롤 후 상단 고정: 대카테고리·분류 칩 (목록이 비치지 않게 앱 배경색)

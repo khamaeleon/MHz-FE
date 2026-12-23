@@ -1,31 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { memo } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { YoutubeItem } from '../api/youtube';
-import { YT_BACKGROUND_TEST } from '../player/youtubeBackground';
 import { openYoutube } from '../player/youtubeSession';
 import { useYoutubeStore } from '../store/youtube';
 import { radius } from '../theme';
 import { themedStyles, useColors } from '../useTheme';
 
-/** AI 음원 카드. 누르면 LIVE 상단 플레이어에서 재생된다. 별도 화면(app/youtube.tsx)은 백그라운드 재생 실험에서만 쓴다 */
+/** AI 음원 카드. 누르면 LIVE 상단 플레이어에서 재생된다. */
 export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeItem }) {
   const colors = useColors();
   const styles = useStyles();
   const isCurrent = useYoutubeStore((s) => s.item?.id === item.id);
   return (
     <Pressable
-      onPress={() =>
-        YT_BACKGROUND_TEST && Platform.OS !== 'web'
-          ? router.push({
-              pathname: '/youtube',
-              params: { kind: item.kind, id: item.yt_id, title: item.title, channel: item.channel_title ?? '' },
-            })
-          : void openYoutube(item)
-      }
+      onPress={() => void openYoutube(item)}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
       <View style={[styles.thumb, isCurrent && styles.thumbActive]}>
