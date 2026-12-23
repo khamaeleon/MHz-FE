@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors, font } from '../theme';
+import { font } from '../theme';
+import { themedStyles, useColors } from '../useTheme';
 
 export function ScreenHeader({
   title,
@@ -13,6 +14,8 @@ export function ScreenHeader({
   left?: ReactNode;
   actions?: { icon: keyof typeof Ionicons.glyphMap; onPress: () => void }[];
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.wrap}>
       {left}
@@ -27,8 +30,8 @@ export function ScreenHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   wrap: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, height: 52 },
   title: { color: colors.text, fontSize: font.title, fontWeight: '700', marginLeft: 8 },
   action: { marginLeft: 8, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-});
+}));

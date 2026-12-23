@@ -5,10 +5,12 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { YoutubeItem } from '../api/youtube';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import { themedStyles } from '../useTheme';
 
 /** 뮤직 > 유튜브 카드. 누르면 유튜브 공식 플레이어 화면(app/youtube.tsx)으로 — 라디오 플레이어와 따로 재생된다 */
 export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeItem }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={() =>
@@ -41,7 +43,7 @@ export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeIt
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: { flex: 1 },
   thumb: { aspectRatio: 3 / 2, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
   badge: {
@@ -70,4 +72,4 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-});
+}));

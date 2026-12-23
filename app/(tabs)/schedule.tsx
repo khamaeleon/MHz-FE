@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -21,7 +21,8 @@ import { useActiveChannels } from '../../src/data/activeChannels';
 import { BROADCASTER_LABEL, CATEGORIES, CHANNELS, frequencyShort, getChannel, hasProgramData, type Channel } from '../../src/data/channels';
 import { playChannelById } from '../../src/player/controller';
 import { usePlayerStore } from '../../src/store/player';
-import { colors, radius } from '../../src/theme';
+import { radius } from '../../src/theme';
+import { themedStyles, useColors } from '../../src/useTheme';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 /** 어제 ~ 5일 뒤 (서버는 오늘부터 7일치를 수집한다) */
@@ -67,6 +68,8 @@ function dayInfo(date: string) {
 
 /** 편성 탭: 채널·날짜별 하루 편성표 (GET /schedule) */
 export default function ScheduleScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const bottomSpace = useBottomBarSpace();
   const currentId = usePlayerStore((s) => s.currentId);
   const channels = useActiveChannels(); // 어드민에서 끈 채널은 빠진다
@@ -233,6 +236,8 @@ export default function ScheduleScreen() {
 }
 
 function SlotRow({ slot, onAir, onPlay }: { slot: ScheduleSlot; onAir: boolean; onPlay: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const past = Date.parse(slot.ends_at) <= Date.now();
   return (
     <Pressable onPress={onAir ? onPlay : undefined} style={[styles.row, onAir && styles.rowOnAir]}>
@@ -273,6 +278,8 @@ function Empty({
   body: string;
   onRetry?: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.empty}>
       <Ionicons name={icon} size={28} color={colors.textSecondary} />
@@ -287,7 +294,7 @@ function Empty({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   // 가로 ScrollView 는 기본으로 세로 공간을 다 차지해서 아래 요소를 밀어내므로 늘어나지 않게 고정
   channelsScroll: { flexGrow: 0, flexShrink: 0 },
@@ -301,7 +308,7 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surface2 },
   pillSelected: { backgroundColor: colors.primary },
   pillName: { color: colors.text, fontSize: 14, fontWeight: '600', letterSpacing: -0.2 },
-  pillNameSelected: { fontWeight: '800' },
+  pillNameSelected: { color: colors.onPrimary, fontWeight: '800' },
   pillFreq: { color: colors.textSecondary, fontSize: 12, fontWeight: '600' },
   pillFreqSelected: { color: 'rgba(255,255,255,0.8)' },
   daysScroll: { flexGrow: 0, flexShrink: 0 },
@@ -343,4 +350,4 @@ const styles = StyleSheet.create({
   emptyBody: { color: colors.textSecondary, fontSize: 13, marginTop: 6, textAlign: 'center' },
   retry: { marginTop: 16, paddingHorizontal: 18, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surface },
   retryText: { color: colors.text, fontSize: 13, fontWeight: '600' },
-});
+}));

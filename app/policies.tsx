@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackHeader } from '../src/components/BackHeader';
 import { SUPPORT_EMAIL } from '../src/support';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
+import { themedStyles } from '../src/useTheme';
 
 /**
  * 마이 > 약관 및 정책. 앱이 실제로 하는 일(로그인 없음, 기기 저장, AdMob·시작 오디오 광고)을 바탕으로 쓴 초안.
@@ -114,6 +115,7 @@ const DOCS: Doc[] = [
 ];
 
 export default function PoliciesScreen() {
+  const styles = useStyles();
   const [tab, setTab] = useState(DOCS[0].id);
   const doc = DOCS.find((d) => d.id === tab) ?? DOCS[0];
 
@@ -139,15 +141,15 @@ export default function PoliciesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
   tab: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface },
   tabOn: { backgroundColor: colors.primary },
   tabText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
-  tabTextOn: { color: colors.text },
+  tabTextOn: { color: colors.onPrimary },
   body: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40 },
   section: { marginBottom: 20 },
   title: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 6 },
   text: { color: colors.textSecondary, fontSize: 14, lineHeight: 21 },
-});
+}));

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import {
   BannerAd,
   BannerAdSize,
@@ -11,7 +11,8 @@ import {
   TestIds,
 } from 'react-native-google-mobile-ads';
 
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import { themedStyles } from '../useTheme';
 import { getAdUnits, loadAdSettingsWithin } from './adSettings';
 import { useTestAds } from './config';
 import { initAds } from './init';
@@ -127,6 +128,7 @@ function useSlotAd(slot: number, ready: boolean): NativeAd | null {
 
 /** LIVE 그리드 칸: 네이티브 광고 (위 16:10 미디어, 아래 제목·광고주) */
 export function NativeGridAd({ slot, fallback }: { slot: number; fallback: ReactNode }) {
+  const styles = useStyles();
   const ready = useAdsReady();
   const native = useSlotAd(slot, ready);
 
@@ -166,6 +168,7 @@ export function NativeGridAd({ slot, fallback }: { slot: number; fallback: React
 
 /** 편성 탭 목록 배너: 표준 320×50, 바깥 높이는 AdBanner 가 고정 */
 export function ScheduleBannerAd({ fallback }: { fallback: ReactNode }) {
+  const styles = useStyles();
   const ready = useAdsReady();
   const [failed, setFailed] = useState(false);
 
@@ -181,7 +184,7 @@ export function ScheduleBannerAd({ fallback }: { fallback: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: { flex: 1 },
   thumb: {
     // 3:2 — 광고 칸 미디어 뷰가 AdMob 권장 최소 120×120 을 넘게(2열 폭 약 184 → 높이 약 123). 채널 카드·광고 칸·광고 대체 칸이 같은 비율
@@ -204,4 +207,4 @@ const styles = StyleSheet.create({
   name: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
   bannerWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-});
+}));

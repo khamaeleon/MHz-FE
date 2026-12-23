@@ -2,12 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import type { ThemeSetting } from '../theme';
+
 /** 기기에 저장하는 개인 데이터: 즐겨찾기, 최근 채널, 설정 */
 
 export type Settings = {
   cellular: boolean;
   autoplay: boolean;
   largeText: boolean;
+  /** 예전 버전에서 저장한 설정에는 없다 → 다크 (src/theme.ts resolveScheme) */
+  theme?: ThemeSetting;
 };
 
 type PrefsState = {
@@ -26,7 +30,7 @@ export const usePrefs = create<PrefsState>()(
       favorites: [],
       recentChannels: [],
       lastChannelId: null,
-      settings: { cellular: true, autoplay: true, largeText: false },
+      settings: { cellular: true, autoplay: true, largeText: false, theme: 'dark' },
       toggleFavorite: (id) =>
         set((s) => ({
           favorites: s.favorites.includes(id)

@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useBottomBarSpace } from '../../src/components/BottomBar';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { usePrefs, type Settings } from '../../src/store/prefs';
 import { appVersion, SUPPORT_EMAIL, supportMailUrl } from '../../src/support';
-import { colors, radius } from '../../src/theme';
+import { radius, type ThemeSetting } from '../../src/theme';
+import { applyNativeTheme, themedStyles, useColors } from '../../src/useTheme';
 
 /** 메일 앱이 없거나 열 수 없을 때는 주소를 안내한다 */
 async function openSupportMail() {
@@ -20,6 +21,7 @@ async function openSupportMail() {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -28,7 +30,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function ToggleRow({ setting, label, description }: { setting: keyof Settings; label: string; description?: string }) {
+/** 켜고 끄는 설정만 (theme 제외) */
+type ToggleKey = Exclude<keyof Settings, 'theme'>;
+// 웹은 켜졌을 때 손잡이가 기본 초록색이라 따로 흰색을 준다(react-native-web 전용 속성)
+const WEB_THUMB = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : null;
+
+function ToggleRow({ setting, label, description }: { setting: ToggleKey; label: string; description?: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   const value = usePrefs((s) => s.settings[setting]);
   const setSetting = usePrefs((s) => s.setSetting);
   return (
@@ -40,14 +49,18 @@ function ToggleRow({ setting, label, description }: { setting: keyof Settings; l
       <Switch
         value={value}
         onValueChange={(v) => setSetting(setting, v)}
-        trackColor={{ true: colors.primary, false: colors.surface2 }}
+        trackColor={{ true: colors.toggleOn, false: colors.toggleOff }}
+        ios_backgroundColor={colors.toggleOff}
         thumbColor="#FFFFFF"
+        {...WEB_THUMB}
       />
     </View>
   );
 }
 
 function LinkRow({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable onPress={onPress} disabled={!onPress} style={styles.row}>
       <Text style={[styles.label, { flex: 1 }]}>{label}</Text>
@@ -57,7 +70,58 @@ function LinkRow({ label, value, onPress }: { label: string; value?: string; onP
   );
 }
 
+const THEMES: { id: ThemeSetting; label: string }[] = [
+  { id: 'dark', label: '다크' },
+  { id: 'light', label: '라이트' },
+  { id: 'system', label: '기기 설정과 같게' },
+];
+
+/** 테마: 누르면 고를 수 있는 목록이 아래로 펼쳐지고, 고르면 바로 바뀐다 */
+function ThemeRow() {
+  const colors = useColors();
+  const styles = useStyles();
+  const theme = usePrefs((s) => s.settings.theme) ?? 'dark';
+  const setSetting = usePrefs((s) => s.setSetting);
+  const [open, setOpen] = useState(false);
+  const select = (id: ThemeSetting) => {
+    applyNativeTheme(id); // 먼저 바꿔야 '기기 설정과 같게'가 앱이 정한 값이 아니라 기기 값을 읽는다
+    setSetting('theme', id);
+  };
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        <Text style={[styles.label, { flex: 1 }]}>테마</Text>
+        <Text style={styles.value}>{THEMES.find((t) => t.id === theme)?.label}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+      </Pressable>
+      {open && (
+        <View style={styles.options} accessibilityRole="radiogroup">
+          {THEMES.map((t) => (
+            <Pressable
+              key={t.id}
+              onPress={() => select(t.id)}
+              style={styles.option}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: t.id === theme }}
+            >
+              <Text style={[styles.label, { flex: 1 }]}>{t.label}</Text>
+              {t.id === theme && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </>
+  );
+}
+
 export default function MyScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const bottomSpace = useBottomBarSpace();
   const favoriteCount = usePrefs((s) => s.favorites.length);
 
@@ -80,7 +144,7 @@ export default function MyScreen() {
         </Section>
 
         <Section title="디스플레이">
-          <LinkRow label="테마" value="다크" />
+          <ThemeRow />
           {/*<ToggleRow setting="largeText" label="큰 글씨 모드" description="준비 중이에요" />*/}
         </Section>
 
@@ -102,7 +166,7 @@ export default function MyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   favorites: {
     marginHorizontal: 16,
@@ -116,8 +180,10 @@ const styles = StyleSheet.create({
   section: { marginTop: 16, paddingHorizontal: 16 },
   sectionTitle: { color: colors.textSecondary, fontSize: 12, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, minHeight: 48 },
+  options: { backgroundColor: colors.surface, borderRadius: radius.box, paddingHorizontal: 16, paddingVertical: 4, marginBottom: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   label: { color: colors.text, fontSize: 15 },
   description: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
   value: { color: colors.textSecondary, fontSize: 13, marginRight: 6 },
   footer: { color: colors.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 24 },
-});
+}));

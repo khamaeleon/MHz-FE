@@ -49,7 +49,8 @@ import { isLiveChannelId, podcastCategory, useLiveRooms, usePodcasts } from '../
 import { usePreviewGroup } from '../../src/preview';
 import { usePlayerStore } from '../../src/store/player';
 import { usePrefs } from '../../src/store/prefs';
-import { colors, radius } from '../../src/theme';
+import { radius } from '../../src/theme';
+import { themedStyles } from '../../src/useTheme';
 
 function Chips<T extends string>({
   items,
@@ -62,6 +63,7 @@ function Chips<T extends string>({
   onChange: (id: T) => void;
   small?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
       {items.map((it) => {
@@ -72,7 +74,7 @@ function Chips<T extends string>({
             onPress={() => onChange(it.id)}
             style={[styles.chip, small && styles.chipSmall, selected && (small ? styles.chipSmallSelected : styles.chipSelected)]}
           >
-            <Text style={[styles.chipText, small && styles.chipTextSmall, selected && styles.chipTextSelected]}>{it.label}</Text>
+            <Text style={[styles.chipText, small && styles.chipTextSmall, selected && (small ? styles.chipTextSmallSelected : styles.chipTextSelected)]}>{it.label}</Text>
           </Pressable>
         );
       })}
@@ -85,6 +87,7 @@ function Chips<T extends string>({
  * 메뉴 오른쪽 위에 빨간 배지. 고른 것은 흰 글자, 나머지는 회색. 좁은 화면에서는 옆으로 밀린다.
  */
 function GroupTabs({ value, onChange }: { value: Group; onChange: (g: Group) => void }) {
+  const styles = useStyles();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.groupsScroll} contentContainerStyle={styles.groups}>
       {GROUPS.map((g, i) => {
@@ -133,6 +136,7 @@ const MINI_SPACE = 64;
  * 목록은 줄(Row) 단위(src/components/channelRows.ts) — 뮤직의 구역 제목이 한 줄을 다 쓰게.
  */
 export default function LiveScreen() {
+  const styles = useStyles();
   const lastId = usePrefs((s) => s.recentChannels[0]);
   const currentId = usePlayerStore((s) => s.currentId);
   // 처음엔 지금 듣는 채널 쪽(뮤직 채널을 듣다가 앱을 열면 뮤직)
@@ -278,7 +282,7 @@ export default function LiveScreen() {
         )}
       </View>
     ),
-    [group, isMusic, isAi, isPodcast, isFavorites, musicCategoryId, podcastCategoryId, tags, liveTag, categoryId],
+    [group, isMusic, isAi, isPodcast, isFavorites, musicCategoryId, podcastCategoryId, tags, liveTag, categoryId, styles],
   );
 
   // 아래 값들은 바뀔 때만 새로 만든다. 매번 새로 만들면 목록이 카드 전체를 다시 그려서 터치가 늦어진다
@@ -337,7 +341,7 @@ export default function LiveScreen() {
           );
       }
     },
-    [tick],
+    [tick, styles],
   );
 
   return (
@@ -395,7 +399,7 @@ export default function LiveScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
   list: { paddingHorizontal: 16, paddingTop: 4, gap: 16 },
@@ -452,7 +456,8 @@ const styles = StyleSheet.create({
   chipSmallSelected: { borderColor: colors.primary },
   chipText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   chipTextSmall: { fontSize: 12 },
-  chipTextSelected: { color: colors.text },
+  chipTextSelected: { color: colors.onPrimary },
+  chipTextSmallSelected: { color: colors.text },
   section: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 },
   sectionTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   sectionNote: { color: colors.textSecondary, fontSize: 12 },
@@ -462,4 +467,4 @@ const styles = StyleSheet.create({
   retry: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface },
   retryText: { color: colors.text, fontSize: 13, fontWeight: '600' },
   credit: { color: colors.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 8 },
-});
+}));
