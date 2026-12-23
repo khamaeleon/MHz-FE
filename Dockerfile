@@ -20,4 +20,6 @@ RUN CI=1 npx expo export -p web --output-dir /app/web-dist
 FROM nginx:1.27-alpine
 COPY deploy/nginx-web.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/web-dist /usr/share/nginx/html
+# 회사 페이지 https://m6media.adpilot.co.kr
+COPY sites/m6media /usr/share/nginx/m6media
 EXPOSE 80
