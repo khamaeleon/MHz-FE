@@ -2,22 +2,29 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { youtubeEmbedUrl, type YoutubeItem } from '../api/youtube';
 import { kstTime, slotProgress, type ChannelLive } from '../api/client';
 import { frequencyLabel, hasVisual, liveLabel, type Channel } from '../data/channels';
 import { playChannelById, playNext, playPrev, togglePlay } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
+import type { YoutubeStatus } from '../player/youtubeMessage';
+import { closeYoutube, skipYoutubeAd, stepYoutube, toggleYoutube } from '../player/youtubeSession';
 import { usePlayerStore } from '../store/player';
+import { useYoutubeStore } from '../store/youtube';
 import { radius } from '../theme';
 import { themedStyles, useColors } from '../useTheme';
 import { ChannelArt } from './ChannelArt';
 import { Equalizer } from './Equalizer';
+import { YoutubePlayer } from './YoutubePlayer';
 
 /**
  * LIVE 탭 상단 플레이어 (하단 미니 플레이어를 대신한다). 라디오·뮤직 어느 쪽이든 지금 듣는 채널을 보여 준다.
  * - LiveHero: 맨 위 기본 상태. 방송 이미지 + 아래에 붙은 재생 바(재생·이전·다음·플레이어 열기, 남은 시간)
  * - LiveHeroCompact: 스크롤하면 상단에 고정되는 작은 바
+ * - YoutubeHero: 유튜브를 고르면 같은 카드의 이미지 자리에 유튜브 플레이어가 나온다(버튼·크기 동일)
  * 보여 주는 채널은 재생 중 → 마지막에 들은 → 첫 채널 (재생 전이면 일시정지 상태로 보인다).
  */
 
@@ -179,6 +186,80 @@ export function LiveHero({ channel, live, tick, musicLine }: Props & MusicLine) 
 }
 
 /**
+ * 유튜브를 재생하는 동안의 상단 플레이어. LiveHero 와 같은 카드·버튼을 쓴다.
+ * YouTube 정책: 플레이어 위에 아무것도 얹지 않고, 스크롤해도 가려지지 않게 화면 위에 고정하며(app/(tabs)/index.tsx),
+ * 앱이 화면에서 내려가면 플레이어를 없애 소리를 끊는다.
+ */
+export function YoutubeHero({ item }: { item: YoutubeItem }) {
+  const styles = useStyles();
+  const phase = useYoutubeStore((s) => s.phase);
+  const playing = useYoutubeStore((s) => s.phase === 'player' && (s.status?.playing ?? true));
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      setActive(s === 'active');
+      if (s !== 'active') useYoutubeStore.setState({ status: null });
+    });
+    return () => sub.remove();
+  }, []);
+  const onStatus = useCallback((status: YoutubeStatus) => useYoutubeStore.setState({ status }), []);
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.media}>
+        {phase === 'player' && active ? (
+          <YoutubePlayer key={item.id} url={youtubeEmbedUrl(item.kind, item.yt_id)} onStatus={onStatus} />
+        ) : (
+          <>
+            {item.thumbnail_url && (
+              <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+            )}
+            <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.shade} />
+            {phase === 'loading' && <ActivityIndicator color="#FFFFFF" style={StyleSheet.absoluteFill} />}
+            <View style={styles.mediaText}>
+              <Text style={styles.title} numberOfLines={1}>
+                {item.title}
+              </Text>
+            </View>
+            {phase === 'ad' && (
+              <Pressable hitSlop={8} onPress={skipYoutubeAd} style={styles.skip} accessibilityRole="button">
+                <Text style={styles.skipText}>광고 건너뛰기</Text>
+              </Pressable>
+            )}
+          </>
+        )}
+      </View>
+      <YoutubeProgress />
+      <View style={styles.controls}>
+        <PlayButton size={38} playing={playing || phase === 'ad' || phase === 'loading'} onPress={toggleYoutube} />
+        <View style={styles.controlText}>
+          <Text style={styles.channel} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={styles.time} numberOfLines={1}>
+            {phase === 'ad' ? AD_NOTICE : item.channel_title || 'YouTube'}
+          </Text>
+        </View>
+        <IconButton name="play-skip-back" label="이전 영상" onPress={() => stepYoutube(-1)} />
+        <IconButton name="play-skip-forward" label="다음 영상" onPress={() => stepYoutube(1)} />
+        <IconButton name="close" label="유튜브 닫기" onPress={closeYoutube} />
+      </View>
+    </View>
+  );
+}
+
+/** 진행 바. 1초마다 바뀌므로 플레이어가 같이 다시 그려지지 않게 떼어 둔다 */
+function YoutubeProgress() {
+  const styles = useStyles();
+  const percent = useYoutubeStore((s) => (s.status?.duration ? Math.min(100, (s.status.time / s.status.duration) * 100) : 0));
+  return (
+    <View style={styles.bar}>
+      <View style={[styles.barFill, { width: `${percent}%` }]} />
+    </View>
+  );
+}
+
+/**
  * 작은 재생 바. LIVE 탭에서 스크롤하면 상단에 고정된다.
  * subtitle 을 주면 아래 줄을 그것으로 바꾼다(오류 표시 등).
  */
@@ -236,7 +317,18 @@ const useStyles = themedStyles((colors) => ({
     backgroundColor: colors.surface,
     marginBottom: 14,
   },
-  media: { height: 176 },
+  // 유튜브 플레이어 최소 크기가 200×200 이라 라디오도 같은 높이로 맞춘다(바뀔 때 카드가 움직이지 않게)
+  media: { height: 200, backgroundColor: '#000' },
+  skip: {
+    position: 'absolute',
+    right: 10,
+    top: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  skipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '65%' },
   onAir: {
     position: 'absolute',
@@ -284,7 +376,8 @@ const useStyles = themedStyles((colors) => ({
     paddingVertical: 10,
   },
   controlText: { flex: 1, marginLeft: 8 },
-  channel: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  // 줄 높이를 정해 두지 않으면 제목에 이모지가 있을 때 카드가 커진다
+  channel: { color: colors.text, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   freq: { color: colors.textSecondary, fontWeight: '400', fontSize: 12 },
   time: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
   play: {

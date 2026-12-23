@@ -7,6 +7,7 @@ import { getChannel } from '../data/channels';
 import { isLiveChannelId, isPodcastChannelId, liveChannels, podcastCategory, podcasts } from '../data/musicChannels';
 import { usePlayerStore } from '../store/player';
 import { usePrefs } from '../store/prefs';
+import { clearYoutube, useYoutubeStore } from '../store/youtube';
 import { isStreamActive, pauseStream, playStream, resumeStream, setStreamVolume, stopStream } from './engine';
 
 /** 화면과 잠금화면(service.ts)이 같이 쓰는 재생 명령 모음 */
@@ -76,6 +77,7 @@ export async function cellularAllowed(fromUser = true): Promise<boolean> {
 async function start(id: string, { fromUser = false, isRetry = false, preroll = false }: StartOptions) {
   const channel = getChannel(id);
   if (!channel) return;
+  clearYoutube(); // 상단 플레이어는 하나: 라디오를 틀면 유튜브는 끝난다
   const adKind = currentAudioAd();
   // 프리롤이 나오는 중에 다른 채널을 또 고르면 광고는 이어서 듣고, 끝나면 마지막에 고른 채널을 튼다
   const joinPreroll = preroll && adKind === 'preroll' && prerollWait !== null;
@@ -150,6 +152,7 @@ export async function resume(fromUser = false) {
   if (!currentId) return;
   if (getChannel(currentId)?.onDemand) {
     if (await blockedByCellular(fromUser)) return;
+    clearYoutube();
     if (await resumeStream(currentId).catch(() => false)) return;
   }
   await start(currentId, { fromUser });
@@ -157,6 +160,14 @@ export async function resume(fromUser = false) {
 
 export async function pause() {
   if (cancelPreroll()) return;
+  await pauseStream();
+}
+
+/** 유튜브를 틀기 전에 라디오를 멈춘다. 주소를 받는 중이던 재생도 취소해서 나중에 겹쳐 나오지 않게 한다 */
+export async function suspendRadio() {
+  cancelPreroll();
+  requestSeq++;
+  usePlayerStore.setState({ loading: false });
   await pauseStream();
 }
 
@@ -196,7 +207,8 @@ export const playPrev = (fromUser = false) => step(-1, fromUser);
 /** 재생 오류가 나면 토큰이 만료됐을 수 있으니 새 URL로 한 번만 다시 시도한다. */
 export async function retryCurrent() {
   const { currentId } = usePlayerStore.getState();
-  if (!currentId) return;
+  // 유튜브를 보는 중이면 멈춰 둔 라디오를 되살리지 않는다
+  if (!currentId || useYoutubeStore.getState().item) return;
   if (retriedFor === currentId) {
     usePlayerStore.setState({ loading: false, error: '스트림이 끊겼어요. 잠시 후 다시 시도해 주세요.' });
     return;

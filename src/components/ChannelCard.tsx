@@ -10,6 +10,7 @@ import { playChannelById } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
 import { usePlayerStore } from '../store/player';
 import { usePrefs } from '../store/prefs';
+import { useYoutubeStore } from '../store/youtube';
 import { radius } from '../theme';
 import { themedStyles, useColors } from '../useTheme';
 import { ChannelArt } from './ChannelArt';
@@ -36,7 +37,8 @@ export const ChannelCard = memo(function ChannelCard({
 }) {
   const colors = useColors();
   const styles = useStyles();
-  const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
+  const youtubeOn = useYoutubeStore((s) => s.item !== null); // 상단에서 유튜브를 보는 동안은 라디오 카드에 재생 표시를 하지 않는다
+  const isCurrent = usePlayerStore((s) => s.currentId === channel.id) && !youtubeOn;
   const isFavorite = usePrefs((s) => s.favorites.includes(channel.id));
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
 
