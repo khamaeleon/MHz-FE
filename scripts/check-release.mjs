@@ -24,6 +24,8 @@ for (const key of ['androidAppId', 'iosAppId']) {
   else if (ads[key].startsWith(TEST_PUBLISHER)) problems.push(`AdMob ${key} 가 구글 테스트 ID 예요 (${ads[key]})`);
 }
 
+if (process.env.EXPO_PUBLIC_YT_BACKGROUND_TEST === '1') problems.push('유튜브 백그라운드 재생 실험(EXPO_PUBLIC_YT_BACKGROUND_TEST)이 켜져 있어요');
+
 if (problems.length) {
   console.error('\n✖ 스토어 출시 전에 고쳐야 해요 (app.json):');
   for (const p of problems) console.error(`  - ${p}`);

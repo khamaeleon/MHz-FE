@@ -2,7 +2,7 @@
   "expo": {
     "name": "메가헤르츠",
     "slug": "mhz",
-    "version": "1.0.18",
+    "version": "2.0.2",
     "scheme": "mhz",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -40,7 +40,7 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "versionCode": 20,
+      "versionCode": 27,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
