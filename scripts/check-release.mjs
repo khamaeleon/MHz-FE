@@ -5,14 +5,15 @@
  *   npm run release:check
  *
  * EAS 빌드에서는 package.json 의 eas-build-pre-install 로 자동 실행되고,
- * production 프로필(EAS_BUILD_PROFILE=production)일 때만 검사한다.
+ * production·production-yt 프로필일 때만 검사한다.
+ * - 유튜브 백그라운드 재생 실험이 켜져 있으면 실패. production-yt 는 일부러 켠 프로필이라 통과(2026-12-23 사용자 결정, 유튜브·Play 정책 위험 있음)
  * - AdMob 앱 ID 가 구글 테스트 ID(ca-app-pub-3940256099942544~…)면 실패
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const profile = process.env.EAS_BUILD_PROFILE;
-if (profile && profile !== 'production') process.exit(0);
+if (profile && profile !== 'production' && profile !== 'production-yt') process.exit(0);
 
 const appJson = JSON.parse(readFileSync(fileURLToPath(new URL('../app.json', import.meta.url)), 'utf8'));
 const ads = appJson.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'react-native-google-mobile-ads')?.[1] ?? {};
@@ -24,7 +25,7 @@ for (const key of ['androidAppId', 'iosAppId']) {
   else if (ads[key].startsWith(TEST_PUBLISHER)) problems.push(`AdMob ${key} 가 구글 테스트 ID 예요 (${ads[key]})`);
 }
 
-if (process.env.EXPO_PUBLIC_YT_BACKGROUND_TEST === '1') problems.push('유튜브 백그라운드 재생 실험(EXPO_PUBLIC_YT_BACKGROUND_TEST)이 켜져 있어요');
+if (process.env.EXPO_PUBLIC_YT_BACKGROUND_TEST === '1' && profile !== 'production-yt') problems.push('유튜브 백그라운드 재생 실험(EXPO_PUBLIC_YT_BACKGROUND_TEST)이 켜져 있어요');
 
 if (problems.length) {
   console.error('\n✖ 스토어 출시 전에 고쳐야 해요 (app.json):');

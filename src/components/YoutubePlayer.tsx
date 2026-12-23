@@ -53,7 +53,7 @@ export function YoutubePlayer({ url, onStatus }: { url: string; onStatus?: (stat
       }}
       source={YT_BACKGROUND_TEST ? { uri: url, headers: { Referer: `${API_URL}/` } } : { uri: url }}
       injectedJavaScriptBeforeContentLoaded={YT_BACKGROUND_TEST ? YT_BACKGROUND_SCRIPT : undefined}
-      webviewDebuggingEnabled={YT_BACKGROUND_TEST}
+      webviewDebuggingEnabled={__DEV__ && YT_BACKGROUND_TEST}
       style={{ backgroundColor: '#000' }}
       allowsInlineMediaPlayback
       mediaPlaybackRequiresUserAction={false}
