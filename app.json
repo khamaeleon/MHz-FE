@@ -6,7 +6,7 @@
     "scheme": "mhz",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#0E0E12",
     "ios": {
       "supportsTablet": false,

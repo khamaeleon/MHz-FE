@@ -33,7 +33,7 @@ import { usePlaybackStatus } from '../src/player/usePlaybackStatus';
 import { useVisualRadio } from '../src/player/useVisualRadio';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
-import { colors, radius } from '../src/theme';
+import { darkColors as colors, radius } from '../src/theme';
 
 type Tab = 'next' | 'songs';
 
@@ -84,6 +84,7 @@ export default function PlayerScreen() {
   if (!channel) {
     return (
       <View style={[styles.screen, styles.center, { paddingTop: top, paddingBottom: bottom }]}>
+        <StatusBar style="light" />
         <Text style={styles.emptyTitle}>재생 중인 채널이 없어요</Text>
         <Pressable onPress={close} style={styles.closeButton}>
           <Text style={styles.closeText}>닫기</Text>
@@ -125,6 +126,8 @@ export default function PlayerScreen() {
 
   return (
     <LinearGradient colors={[`${channel.colors[0]}99`, colors.bg, colors.bg]} style={styles.screen}>
+      {/* 이 화면은 라이트 테마에서도 어둡다 */}
+      <StatusBar style="light" />
       <View style={{ flex: 1, paddingTop: top, paddingBottom: bottom }}>
         <View style={styles.header}>
           <Pressable hitSlop={10} onPress={close} style={styles.headerButton}>
@@ -323,7 +326,7 @@ function FullscreenPlayer({
 
   return (
     <View style={styles.full}>
-      <StatusBar hidden />
+      <StatusBar hidden style="light" />
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
         {children}
       </View>

@@ -1,13 +1,13 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { BackHandler, Platform, ScrollView, StyleSheet } from 'react-native';
+import { BackHandler, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getNotices, isApiConfigured, useApi, type Notice } from '../../src/api/client';
 import { AccordionItem, ListState } from '../../src/components/Accordion';
 import { useBottomBarSpace } from '../../src/components/BottomBar';
 import { BackHeader } from '../../src/components/BackHeader';
-import { colors } from '../../src/theme';
+import { themedStyles } from '../../src/useTheme';
 
 /** 공지 날짜는 기기 시간대와 관계없이 한국 시간으로 표시한다. */
 function kstDay(iso: string) {
@@ -19,6 +19,7 @@ function kstDay(iso: string) {
 
 /** FAQ와 같은 아코디언 목록. 중요 공지를 먼저, 그 안에서는 최신순으로 표시한다. */
 export default function NoticesScreen() {
+  const styles = useStyles();
   const { from } = useLocalSearchParams<{ from?: string }>();
   const goBack = useCallback(() => {
     router.replace(from === 'my' ? '/(tabs)/my' : '/(tabs)');
@@ -69,6 +70,6 @@ export default function NoticesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
-});
+}));

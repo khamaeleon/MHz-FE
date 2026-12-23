@@ -9,7 +9,8 @@ import { frequencyLabel, hasVisual, liveLabel, type Channel } from '../data/chan
 import { playChannelById, playNext, playPrev, togglePlay } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
 import { usePlayerStore } from '../store/player';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import { themedStyles, useColors } from '../useTheme';
 import { ChannelArt } from './ChannelArt';
 import { Equalizer } from './Equalizer';
 
@@ -59,6 +60,7 @@ function PlayButton({
   playing: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       hitSlop={8}
@@ -85,14 +87,17 @@ function IconButton({
   onPress: () => void;
   label: string;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable hitSlop={6} onPress={onPress} style={styles.icon} accessibilityLabel={label}>
-      <Ionicons name={name} size={20} color="rgba(255,255,255,0.85)" />
+      <Ionicons name={name} size={20} color={colors.control} />
     </Pressable>
   );
 }
 
 export function LiveHero({ channel, live, tick, musicLine }: Props & MusicLine) {
+  const styles = useStyles();
   const now = live?.now ?? null;
   const song = live?.latest_song ?? null;
   const { adPlaying, playing, toggle, open } = useHeroControls(channel);
@@ -183,6 +188,7 @@ export function LiveHeroCompact({
   tick,
   subtitle,
 }: Props & { subtitle?: string | null }) {
+  const styles = useStyles();
   const now = live?.now ?? null;
   const { adPlaying, playing, toggle, open } = useHeroControls(channel);
 
@@ -223,7 +229,7 @@ export function LiveHeroCompact({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: {
     borderRadius: radius.box,
     overflow: 'hidden',
@@ -312,4 +318,4 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: colors.border,
   },
-});
+}));

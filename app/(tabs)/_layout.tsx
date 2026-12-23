@@ -1,9 +1,10 @@
 import { Tabs } from 'expo-router';
 
 import { BottomBar } from '../../src/components/BottomBar';
-import { colors } from '../../src/theme';
+import { useColors } from '../../src/useTheme';
 
 export default function TabsLayout() {
+  const colors = useColors();
   return (
     <Tabs
       tabBar={() => <BottomBar />}

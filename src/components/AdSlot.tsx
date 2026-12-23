@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { adsAvailable } from '../ads/config';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import { themedStyles, useColors } from '../useTheme';
 
 /**
  * 실제 광고 화면(AdMob). 네이티브 모듈을 쓰므로 Expo Go 에서는 불러오지 않는다(require 를 조건 안에).
@@ -35,6 +36,8 @@ export const AdSlot = memo(function AdSlot({ slot }: { slot: number }) {
 });
 
 function AdSlotPlaceholder({ slot }: { slot: number }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.card} accessibilityLabel="광고" testID={`ad-slot-${slot}`}>
       <View style={styles.thumb}>
@@ -54,7 +57,7 @@ function AdSlotPlaceholder({ slot }: { slot: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: { flex: 1 },
   thumb: {
     // 3:2 — 광고 칸 미디어 뷰가 AdMob 권장 최소 120×120 을 넘게(2열 폭 약 184 → 높이 약 123). 채널 카드·광고 칸·광고 대체 칸이 같은 비율
@@ -72,7 +75,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: colors.adBadge,
     borderRadius: 4,
     paddingHorizontal: 5,
     paddingVertical: 1,
@@ -81,7 +84,7 @@ const styles = StyleSheet.create({
   placeholder: { color: colors.textSecondary, fontSize: 12 },
   name: { color: colors.textSecondary, fontSize: 14, fontWeight: '700', marginTop: 8 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-});
+}));
 
 /** 가로형 광고 배너 높이 (목록의 getItemLayout 계산에 쓴다) */
 export const AD_BANNER_HEIGHT = 84;
@@ -92,6 +95,7 @@ export const AD_BANNER_HEIGHT = 84;
  * Expo Go 이거나 광고를 못 받으면 플레이스홀더를 보인다.
  */
 export function AdBanner({ slot }: { slot: number }) {
+  const bannerStyles = useBannerStyles();
   const placeholder = <AdBannerPlaceholder />;
   return (
     <View style={bannerStyles.outer} accessibilityLabel="광고" testID={`ad-banner-${slot}`}>
@@ -101,6 +105,9 @@ export function AdBanner({ slot }: { slot: number }) {
 }
 
 function AdBannerPlaceholder() {
+  const colors = useColors();
+  const bannerStyles = useBannerStyles();
+  const styles = useStyles();
   return (
     <View style={bannerStyles.box}>
       <View style={styles.badge}>
@@ -115,7 +122,7 @@ function AdBannerPlaceholder() {
   );
 }
 
-const bannerStyles = StyleSheet.create({
+const useBannerStyles = themedStyles((colors) => ({
   outer: { height: AD_BANNER_HEIGHT, paddingHorizontal: 16, paddingVertical: 8 },
   box: {
     flex: 1,
@@ -132,4 +139,4 @@ const bannerStyles = StyleSheet.create({
   },
   title: { color: colors.textSecondary, fontSize: 14, fontWeight: '700' },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-});
+}));

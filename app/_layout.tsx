@@ -19,7 +19,8 @@ import { playChannelById } from '../src/player/controller';
 import { useNowPlayingSync } from '../src/player/useNowPlayingSync';
 import { setupPlayer } from '../src/player/engine';
 import { usePrefs, waitForPrefs } from '../src/store/prefs';
-import { colors } from '../src/theme';
+import { darkColors } from '../src/theme';
+import { applyNativeTheme, useColors, useScheme } from '../src/useTheme';
 
 SplashScreen.preventAutoHideAsync();
 // 앱은 세로 고정. 플레이어 화면만 회전을 풀어 가로일 때 이미지·영상을 전체화면으로 보여 준다(app/player.tsx)
@@ -30,6 +31,8 @@ export const unstable_settings = { initialRouteName: '(tabs)' };
 
 /** 시작 광고를 재생할 때 스플래시를 보여 주는 시간 (앱 시작부터) */
 const SPLASH_SHOW_MS = 7000;
+/** 시작 광고가 꺼져 있거나 못 받았거나 일찍 끝나도 스플래시를 보여 주는 최소 시간 (앱 시작부터) */
+const SPLASH_MIN_MS = 5000;
 const appStartedAt = Date.now();
 
 /**
@@ -45,6 +48,8 @@ const launchAd: Promise<boolean> = isPreview
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
+  const scheme = useScheme();
+  const colors = useColors();
   // 움직이는 스플래시(AnimatedSplash): showSplash 가 false 가 되면 사라지고, 다 사라지면 splashMounted 도 false
   const [showSplash, setShowSplash] = useState(true);
   const [splashMounted, setSplashMounted] = useState(true);
@@ -60,6 +65,7 @@ export default function RootLayout() {
   useEffect(() => {
     (async () => {
       await waitForPrefs();
+      applyNativeTheme(usePrefs.getState().settings.theme);
       try {
         await setupPlayer();
       } catch (e) {
@@ -73,7 +79,7 @@ export default function RootLayout() {
       // (스플래시 = 네이티브 정지 화면에 이어서 같은 로고가 움직이는 AnimatedSplash)
       // 광고 설정(지면 ID 등)을 서버 /config 에서 읽고(최대 1.5초) 광고를 받아 재생하고,
       // 스플래시는 앱 시작부터 SPLASH_SHOW_MS(7초) 동안 보여 준 뒤 내린다. 광고는 홈 화면에서도 끝까지 이어진다.
-      // 광고가 꺼져 있거나 못 받았거나 7초 전에 끝나면 그때 바로 내린다(광고가 늦게 오면 홈에서 재생).
+      // 광고가 꺼져 있거나 못 받았거나 7초 전에 끝나면 SPLASH_MIN_MS(5초)를 채우고 내린다(광고가 늦게 오면 홈에서 재생).
       let splashHidden = false;
       const hideSplash = () => {
         if (splashHidden) return;
@@ -91,13 +97,14 @@ export default function RootLayout() {
         return;
       }
 
-      const splashTimer = setTimeout(hideSplash, Math.max(0, appStartedAt + SPLASH_SHOW_MS - Date.now()));
+      const hideSplashAt = (ms: number) => setTimeout(hideSplash, Math.max(0, appStartedAt + ms - Date.now()));
+      const splashTimer = hideSplashAt(SPLASH_SHOW_MS);
 
       const adDone = launchAd; // 앱 시작과 함께 이미 시작했다(위 launchAd)
-      // 광고가 없거나(꺼짐·못 받음) 실패해 끝났으면 바로 스플래시를 내린다
+      // 광고가 없거나(꺼짐·못 받음) 실패해 끝났으면 최소 시간만 채우고 스플래시를 내린다
       adDone.then(() => {
         clearTimeout(splashTimer);
-        hideSplash();
+        hideSplashAt(SPLASH_MIN_MS);
       });
       await adDone;
 
@@ -116,13 +123,15 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
-        <StatusBar style="light" />
+        {/* 스플래시는 테마와 상관없이 어둡다 */}
+        <StatusBar style={scheme === 'light' && !splashMounted ? 'dark' : 'light'} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
             name="player"
             // 모달로 띄우면 iOS 에서 안전 영역(상태바) 값이 0 이 되는 경우가 있어 일반 화면 + 아래에서 올라오는 전환으로 띄운다
-            options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}
+            // 플레이어는 테마와 상관없이 늘 어둡다
+            options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', contentStyle: { backgroundColor: darkColors.bg } }}
           />
           <Stack.Screen name="favorites" />
         </Stack>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors } from '../theme';
+import { themedStyles, useColors } from '../useTheme';
 
 /**
  * 하단 메뉴 (2026-12-14): 오른쪽 아래 둥근 버튼 하나. 누르면 지금 화면을 뺀 나머지 메뉴가
@@ -51,6 +51,8 @@ function MenuIcon({ menu, size, color }: { menu: Menu; size: number; color: stri
 }
 
 export function BottomBar() {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -132,14 +134,14 @@ export function BottomBar() {
         accessibilityLabel={open ? '메뉴 닫기' : `메뉴 열기 (지금: ${current.label})`}
         accessibilityState={{ expanded: open }}
       >
-        <Ionicons name={open ? 'close' : 'grid-outline'} size={26} color={colors.text} />
+        <Ionicons name={open ? 'close' : 'grid-outline'} size={26} color={open ? colors.text : colors.onPrimary} />
         {!open && <Text style={styles.fabLabel}>Menu</Text>}
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   backdrop: { backgroundColor: 'rgba(0,0,0,0.55)' },
   fab: {
     position: 'absolute',
@@ -158,7 +160,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   fabOpen: { backgroundColor: colors.surface2 },
-  fabLabel: { color: colors.text, fontSize: 10, lineHeight: 13, fontWeight: '700' },
+  fabLabel: { color: colors.onPrimary, fontSize: 10, lineHeight: 13, fontWeight: '700' },
   itemWrap: { position: 'absolute', width: ITEM_SIZE, alignItems: 'center' },
   item: {
     width: ITEM_SIZE,
@@ -171,8 +173,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  itemLabel: { position: 'absolute', top: ITEM_SIZE + 4, width: 72, textAlign: 'center', color: colors.text, fontSize: 11, fontWeight: '700' },
-});
+  // 어두운 막 위라 테마와 상관없이 흰 글자
+  itemLabel: { position: 'absolute', top: ITEM_SIZE + 4, width: 72, textAlign: 'center', color: colors.onPrimary, fontSize: 11, fontWeight: '700' },
+}));
 
 /** 둥근 버튼의 아래 여백 (안전 영역 포함) */
 function fabBottom(insetBottom: number): number {

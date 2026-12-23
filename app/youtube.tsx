@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { youtubeEmbedUrl, type YoutubeItem } from '../src/api/youtube';
@@ -12,7 +12,8 @@ import { YT_BACKGROUND_TEST, youtubeDirectEmbedUrl } from '../src/player/youtube
 import { loadAdSettingsWithin } from '../src/ads/adSettings';
 import { getAudioAdSession, playPrerollAudioAd, prerollAllowed, stopAudioAd } from '../src/ads/audioAd';
 import { youtubeAdChannelId } from '../src/ads/prerollSettings';
-import { colors, radius } from '../src/theme';
+import { darkColors, radius } from '../src/theme';
+import { themedStyles, useColors } from '../src/useTheme';
 
 /** 실험 전용(기본 꺼짐) — src/player/youtubeBackground.ts */
 const backgroundTest = YT_BACKGROUND_TEST && Platform.OS !== 'web';
@@ -26,6 +27,8 @@ const backgroundTest = YT_BACKGROUND_TEST && Platform.OS !== 'web';
  * - 플레이어 안의 유튜브 로고·제목을 누르면 유튜브 앱/웹으로 연다(WebView 안에서 youtube.com 으로 넘어가지 않게).
  */
 export default function YoutubeScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const params = useLocalSearchParams<{ kind?: string; id?: string; title?: string; channel?: string }>();
   const kind: YoutubeItem['kind'] = params.kind === 'video' ? 'video' : 'playlist';
   const id = String(params.id ?? '');
@@ -101,7 +104,7 @@ export default function YoutubeScreen() {
           ) : (
             <View style={styles.paused}>
               {!blocked && active && <ActivityIndicator color={colors.primary} />}
-              <Text style={styles.pausedText}>{blocked ? '셀룰러 데이터 재생 설정을 확인해 주세요.' : active ? '재생을 준비하고 있어요.' : '앱으로 돌아오면 다시 재생돼요'}</Text>
+              <Text style={[styles.pausedText, styles.onBlack]}>{blocked ? '셀룰러 데이터 재생 설정을 확인해 주세요.' : active ? '재생을 준비하고 있어요.' : '앱으로 돌아오면 다시 재생돼요'}</Text>
             </View>
           )}
         </View>
@@ -125,12 +128,13 @@ export default function YoutubeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   ad: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, backgroundColor: colors.surface },
   adLabel: { color: colors.textSecondary, fontSize: 12 },
   skip: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface2 },
   screen: { flex: 1, backgroundColor: colors.bg },
   paused: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  onBlack: { color: darkColors.textSecondary },
   pausedText: { color: colors.textSecondary, fontSize: 13 },
   body: { padding: 16, gap: 6 },
   title: { color: colors.text, fontSize: 18, fontWeight: '700' },
@@ -145,4 +149,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   noteText: { flex: 1, color: colors.textSecondary, fontSize: 12, lineHeight: 18 },
-});
+}));

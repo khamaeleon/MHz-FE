@@ -12,7 +12,8 @@ import { activeChannels, isChannelActive } from '../src/data/activeChannels';
 import { BROADCASTER_LABEL, frequencyLabel, getChannel, type Channel } from '../src/data/channels';
 import { playChannelById } from '../src/player/controller';
 import { usePrefs } from '../src/store/prefs';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
+import { themedStyles, useColors } from '../src/useTheme';
 
 /** 공백·대소문자 무시 비교용 */
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
@@ -40,6 +41,8 @@ function useDebounced(value: string, ms = 300) {
 
 /** LIVE 탭 검색: 채널(기기) + 프로그램(GET /search). 결과를 누르면 그 채널을 재생하고 LIVE 로 돌아간다 */
 export default function SearchScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const [text, setText] = useState('');
   const q = text.trim();
   const debounced = useDebounced(q).trim();
@@ -138,6 +141,7 @@ export default function SearchScreen() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -147,6 +151,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function ChannelRow({ channel, onPress }: { channel: Channel; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
       <ChannelArt channel={channel} tile style={styles.channelArt} />
@@ -162,6 +168,8 @@ function ChannelRow({ channel, onPress }: { channel: Channel; onPress: () => voi
 }
 
 function ProgramRow({ program, onAir, onPress }: { program: ProgramHit; onAir: boolean; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const channel = getChannel(program.channel.id);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
@@ -187,7 +195,7 @@ function ProgramRow({ program, onAir, onPress }: { program: ProgramHit; onAir: b
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, height: 56 },
   inputWrap: {
@@ -211,4 +219,4 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 15, fontWeight: '600' },
   sub: { color: colors.textSecondary, fontSize: 12, flexShrink: 1 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
-});
+}));

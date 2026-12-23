@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BackHeader } from '../src/components/BackHeader';
@@ -10,9 +10,11 @@ import { isLiveChannelId, isPodcastChannelId, usePodcasts } from '../src/data/mu
 import { playChannelById } from '../src/player/controller';
 import { usePlayerStore } from '../src/store/player';
 import { usePrefs } from '../src/store/prefs';
-import { colors } from '../src/theme';
+import { themedStyles, useColors } from '../src/useTheme';
 
 export default function FavoritesScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const favorites = usePrefs((s) => s.favorites);
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
   const currentId = usePlayerStore((s) => s.currentId);
@@ -62,7 +64,7 @@ export default function FavoritesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 12 },
   logo: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: 'transparent' },
@@ -72,4 +74,4 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.live, marginRight: 5 },
   sub: { color: colors.textSecondary, fontSize: 12 },
   empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 64, paddingHorizontal: 32 },
-});
+}));

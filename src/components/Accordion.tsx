@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import { themedStyles, useColors } from '../useTheme';
 
 /** 누르면 본문이 펼쳐지는 한 줄 (공지사항·FAQ) */
 export function AccordionItem({
@@ -18,6 +19,8 @@ export function AccordionItem({
   body: string;
   initiallyOpen?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [open, setOpen] = useState(initiallyOpen);
   return (
     <View style={styles.item}>
@@ -62,6 +65,8 @@ export function ListState({
   onRetry: () => void;
   children: ReactNode | null;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   if (loading) {
     return (
       <View style={styles.state}>
@@ -89,7 +94,7 @@ export function ListState({
   return <>{children}</>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   item: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, paddingHorizontal: 16 },
   head: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
@@ -102,4 +107,4 @@ const styles = StyleSheet.create({
   stateText: { color: colors.textSecondary, fontSize: 14, textAlign: 'center' },
   retry: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: radius.pill, backgroundColor: colors.surface },
   retryText: { color: colors.text, fontSize: 13, fontWeight: '600' },
-});
+}));

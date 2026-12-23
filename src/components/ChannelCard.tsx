@@ -10,7 +10,8 @@ import { playChannelById } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
 import { usePlayerStore } from '../store/player';
 import { usePrefs } from '../store/prefs';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import { themedStyles, useColors } from '../useTheme';
 import { ChannelArt } from './ChannelArt';
 import { Equalizer } from './Equalizer';
 import { OnAirBadge } from './OnAirBadge';
@@ -33,6 +34,8 @@ export const ChannelCard = memo(function ChannelCard({
   /** 아래 줄 문구를 직접 정할 때 (뮤직 탭: 지금 나오는 곡) */
   subtitle?: string | null;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const isCurrent = usePlayerStore((s) => s.currentId === channel.id);
   const isFavorite = usePrefs((s) => s.favorites.includes(channel.id));
   const toggleFavorite = usePrefs((s) => s.toggleFavorite);
@@ -90,6 +93,7 @@ export const ChannelCard = memo(function ChannelCard({
  * 상태가 바뀌어도 카드 30개가 아니라 이 표시 하나만 다시 그려진다.
  */
 function NowPlayingMarks() {
+  const styles = useStyles();
   const { isPlaying } = usePlaybackStatus();
   return (
     <>
@@ -101,7 +105,7 @@ function NowPlayingMarks() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   card: { flex: 1 },
   thumb: {
     // 3:2 — 광고 칸 미디어 뷰가 AdMob 권장 최소 120×120 을 넘게(2열 폭 약 184 → 높이 약 123). 채널 카드·광고 칸·광고 대체 칸이 같은 비율
@@ -140,4 +144,4 @@ const styles = StyleSheet.create({
   barFill: { height: 3, backgroundColor: colors.primary },
   name: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-});
+}));

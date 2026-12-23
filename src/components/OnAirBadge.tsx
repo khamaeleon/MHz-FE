@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius } from '../theme';
+import { darkColors as colors, radius } from '../theme';
 
 /** 재생 중인 채널 표시: 빨간 ON AIR 배지. active 면 흰 점이 천천히 깜빡인다 */
 export function OnAirBadge({ active, style }: { active: boolean; style?: StyleProp<ViewStyle> }) {

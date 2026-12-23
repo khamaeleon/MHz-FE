@@ -1,14 +1,16 @@
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFaqs, isApiConfigured, useApi, type Faq } from '../src/api/client';
 import { AccordionItem, ListState } from '../src/components/Accordion';
 import { BackHeader } from '../src/components/BackHeader';
 import { supportMailUrl } from '../src/support';
-import { colors, radius } from '../src/theme';
+import { radius } from '../src/theme';
+import { themedStyles } from '../src/useTheme';
 
 /** 마이 > FAQ, 상단 도움말 아이콘 (GET /faqs, sort_order 순) */
 export default function FaqScreen() {
+  const styles = useStyles();
   const { data, error, loading, reload } = useApi<Faq[]>(isApiConfigured ? 'faqs' : null, getFaqs, {
     ttlMs: 10 * 60_000,
   });
@@ -40,10 +42,10 @@ export default function FaqScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.bg },
   more: { alignItems: 'center', marginTop: 32, gap: 10 },
   moreText: { color: colors.textSecondary, fontSize: 13 },
   moreButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.surface },
   moreButtonText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-});
+}));
