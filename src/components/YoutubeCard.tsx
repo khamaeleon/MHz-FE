@@ -2,26 +2,33 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { YoutubeItem } from '../api/youtube';
+import { YT_BACKGROUND_TEST } from '../player/youtubeBackground';
+import { openYoutube } from '../player/youtubeSession';
+import { useYoutubeStore } from '../store/youtube';
 import { radius } from '../theme';
-import { themedStyles } from '../useTheme';
+import { themedStyles, useColors } from '../useTheme';
 
-/** 뮤직 > 유튜브 카드. 누르면 유튜브 공식 플레이어 화면(app/youtube.tsx)으로 — 라디오 플레이어와 따로 재생된다 */
+/** AI 음원 카드. 누르면 LIVE 상단 플레이어에서 재생된다. 별도 화면(app/youtube.tsx)은 백그라운드 재생 실험에서만 쓴다 */
 export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeItem }) {
+  const colors = useColors();
   const styles = useStyles();
+  const isCurrent = useYoutubeStore((s) => s.item?.id === item.id);
   return (
     <Pressable
       onPress={() =>
-        router.push({
-          pathname: '/youtube',
-          params: { kind: item.kind, id: item.yt_id, title: item.title, channel: item.channel_title ?? '' },
-        })
+        YT_BACKGROUND_TEST && Platform.OS !== 'web'
+          ? router.push({
+              pathname: '/youtube',
+              params: { kind: item.kind, id: item.yt_id, title: item.title, channel: item.channel_title ?? '' },
+            })
+          : void openYoutube(item)
       }
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
-      <View style={styles.thumb}>
+      <View style={[styles.thumb, isCurrent && styles.thumbActive]}>
         {item.thumbnail_url ? (
           <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} cachePolicy="memory-disk" />
         ) : null}
@@ -33,7 +40,7 @@ export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeIt
           <Ionicons name="play" size={16} color="#FFFFFF" />
         </View>
       </View>
-      <Text style={styles.name} numberOfLines={1}>
+      <Text style={[styles.name, isCurrent && { color: colors.primary }]} numberOfLines={1}>
         {item.title}
       </Text>
       <Text style={styles.sub} numberOfLines={1}>
@@ -45,7 +52,8 @@ export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeIt
 
 const useStyles = themedStyles((colors) => ({
   card: { flex: 1 },
-  thumb: { aspectRatio: 3 / 2, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface },
+  thumb: { aspectRatio: 3 / 2, borderRadius: radius.card, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 2, borderColor: 'transparent' },
+  thumbActive: { borderColor: colors.primary },
   badge: {
     position: 'absolute',
     left: 6,

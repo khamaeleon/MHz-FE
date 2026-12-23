@@ -4,6 +4,8 @@ import { Alert } from 'react-native';
 import { usePrefs } from '../store/prefs';
 import { pause } from './controller';
 import { isStreamActive } from './engine';
+import { suspendYoutube } from './youtubeSession';
+import { useYoutubeStore } from '../store/youtube';
 
 /**
  * '셀룰러 데이터로 재생'이 꺼져 있을 때, 재생 도중에도 셀룰러를 쓰지 않게 지킨다.
@@ -27,6 +29,11 @@ async function enforce(state: Pick<NetInfoState, 'type'>) {
   let stopped = false;
   if (stopVisual) {
     stopVisual();
+    stopped = true;
+  }
+  const youtube = useYoutubeStore.getState();
+  if (youtube.item && youtube.phase !== 'idle') {
+    suspendYoutube();
     stopped = true;
   }
   try {

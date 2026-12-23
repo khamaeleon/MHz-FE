@@ -1,11 +1,13 @@
 import { requireNativeView, requireOptionalNativeModule } from 'expo';
-import { useEffect, type ComponentType } from 'react';
+import { useEffect, useRef, type ComponentType } from 'react';
 import { Linking, type ViewProps } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { API_URL } from '../api/client';
 import { YT_BACKGROUND_SCRIPT, YT_BACKGROUND_TEST } from '../player/youtubeBackground';
+import { parseYoutubeMessage, youtubeCommandMessage, type YoutubeStatus } from '../player/youtubeMessage';
+import { registerYoutubePlayer } from '../player/youtubeSession';
 
 /** 실험 전용(Android): 앱을 내려도 소리가 막히지 않게 하는 포그라운드 서비스 (modules/yt-background-test) */
 const backgroundService = YT_BACKGROUND_TEST
@@ -15,7 +17,16 @@ const backgroundService = YT_BACKGROUND_TEST
 const KeepVisible: ComponentType<ViewProps> | null = backgroundService ? requireNativeView<ViewProps>('YtBackgroundTest') : null;
 
 /** 네이티브 앱용 플레이어. 웹에서는 YoutubePlayer.web.tsx를 사용한다. */
-export function YoutubePlayer({ url }: { url: string }) {
+export function YoutubePlayer({ url, onStatus }: { url: string; onStatus?: (status: YoutubeStatus) => void }) {
+  const web = useRef<WebView<object>>(null);
+
+  useEffect(() => {
+    if (!onStatus) return;
+    return registerYoutubePlayer((command) =>
+      web.current?.injectJavaScript(`window.postMessage(${JSON.stringify(youtubeCommandMessage(command))}, '*'); true;`),
+    );
+  }, [onStatus]);
+
   useEffect(() => {
     if (!backgroundService) return;
     backgroundService.start();
@@ -31,6 +42,11 @@ export function YoutubePlayer({ url }: { url: string }) {
 
   const player = (
     <WebView
+      ref={web}
+      onMessage={(e) => {
+        const status = parseYoutubeMessage(e.nativeEvent.data);
+        if (status) onStatus?.(status);
+      }}
       source={YT_BACKGROUND_TEST ? { uri: url, headers: { Referer: `${API_URL}/` } } : { uri: url }}
       injectedJavaScriptBeforeContentLoaded={YT_BACKGROUND_TEST ? YT_BACKGROUND_SCRIPT : undefined}
       webviewDebuggingEnabled={__DEV__ && YT_BACKGROUND_TEST}
