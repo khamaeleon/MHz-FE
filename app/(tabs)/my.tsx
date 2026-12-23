@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Alert, Linking, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useBottomBarSpace } from '../../src/components/BottomBar';
@@ -32,8 +32,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /** 켜고 끄는 설정만 (theme 제외) */
 type ToggleKey = Exclude<keyof Settings, 'theme'>;
-// 웹은 켜졌을 때 손잡이가 기본 초록색이라 따로 흰색을 준다(react-native-web 전용 속성)
-const WEB_THUMB = Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : null;
 
 function ToggleRow({ setting, label, description }: { setting: ToggleKey; label: string; description?: string }) {
   const colors = useColors();
@@ -51,8 +49,9 @@ function ToggleRow({ setting, label, description }: { setting: ToggleKey; label:
         onValueChange={(v) => setSetting(setting, v)}
         trackColor={{ true: colors.toggleOn, false: colors.toggleOff }}
         ios_backgroundColor={colors.toggleOff}
-        thumbColor="#FFFFFF"
-        {...WEB_THUMB}
+        thumbColor={value ? colors.primary : '#FFFFFF'}
+        // 웹은 켜졌을 때 원 색을 따로 받는다(react-native-web 전용 속성, 안 주면 초록색)
+        {...(Platform.OS === 'web' ? { activeThumbColor: colors.primary } : null)}
       />
     </View>
   );
@@ -75,32 +74,61 @@ const THEMES: { id: ThemeSetting; label: string }[] = [
   { id: 'light', label: '라이트' },
   { id: 'system', label: '기기 설정과 같게' },
 ];
+const SELECT_WIDTH = 164;
+const OPTION_HEIGHT = 44;
+const MENU_PADDING = 4;
+const MENU_HEIGHT = OPTION_HEIGHT * THEMES.length + MENU_PADDING * 2 + 2; // 2 = 위아래 테두리
 
-/** 테마: 누르면 고를 수 있는 목록이 아래로 펼쳐지고, 고르면 바로 바뀐다 */
+/** 테마 셀렉트박스: 오른쪽 상자를 누르면 바로 아래에 목록이 뜨고(다른 메뉴는 밀리지 않는다), 고르면 닫히며 바로 바뀐다 */
 function ThemeRow() {
   const colors = useColors();
   const styles = useStyles();
   const theme = usePrefs((s) => s.settings.theme) ?? 'dark';
   const setSetting = usePrefs((s) => s.setSetting);
-  const [open, setOpen] = useState(false);
+  const boxRef = useRef<ComponentRef<typeof View>>(null);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  /** 목록을 띄울 위치(상자 기준). null 이면 닫힘 */
+  const [menu, setMenu] = useState<{ top: number; right: number } | null>(null);
+  const label = THEMES.find((t) => t.id === theme)?.label;
+
+  const open = () =>
+    boxRef.current?.measureInWindow((x, y, width, height) => {
+      const below = y + height + 6;
+      // 아래에 자리가 없으면 상자 위로
+      const top = below + MENU_HEIGHT > windowHeight - 16 ? y - MENU_HEIGHT - 6 : below;
+      setMenu({ top, right: windowWidth - x - width });
+    });
   const select = (id: ThemeSetting) => {
+    setMenu(null);
     applyNativeTheme(id); // 먼저 바꿔야 '기기 설정과 같게'가 앱이 정한 값이 아니라 기기 값을 읽는다
     setSetting('theme', id);
   };
+
   return (
-    <>
+    <View style={styles.row}>
+      <Text style={[styles.label, { flex: 1 }]}>테마</Text>
       <Pressable
-        onPress={() => setOpen((v) => !v)}
-        style={styles.row}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        ref={boxRef}
+        onPress={open}
+        hitSlop={6}
+        style={styles.select}
+        accessibilityRole="combobox"
+        accessibilityLabel={`테마: ${label}`}
+        accessibilityState={{ expanded: menu !== null }}
       >
-        <Text style={[styles.label, { flex: 1 }]}>테마</Text>
-        <Text style={styles.value}>{THEMES.find((t) => t.id === theme)?.label}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        <Text style={styles.selectText}>{label}</Text>
+        <Ionicons name={menu ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
       </Pressable>
-      {open && (
-        <View style={styles.options} accessibilityRole="radiogroup">
+      <Modal
+        visible={menu !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setMenu(null)}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenu(null)} accessibilityLabel="테마 목록 닫기" />
+        <View style={[styles.options, menu]} accessibilityRole="radiogroup">
           {THEMES.map((t) => (
             <Pressable
               key={t.id}
@@ -109,13 +137,13 @@ function ThemeRow() {
               accessibilityRole="radio"
               accessibilityState={{ checked: t.id === theme }}
             >
-              <Text style={[styles.label, { flex: 1 }]}>{t.label}</Text>
+              <Text style={[styles.optionText, t.id === theme && styles.optionTextOn]}>{t.label}</Text>
               {t.id === theme && <Ionicons name="checkmark" size={18} color={colors.primary} />}
             </Pressable>
           ))}
         </View>
-      )}
-    </>
+      </Modal>
+    </View>
   );
 }
 
@@ -180,8 +208,38 @@ const useStyles = themedStyles((colors) => ({
   section: { marginTop: 16, paddingHorizontal: 16 },
   sectionTitle: { color: colors.textSecondary, fontSize: 12, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, minHeight: 48 },
-  options: { backgroundColor: colors.surface, borderRadius: radius.box, paddingHorizontal: 16, paddingVertical: 4, marginBottom: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  select: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    width: SELECT_WIDTH,
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  selectText: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  options: {
+    position: 'absolute',
+    width: SELECT_WIDTH,
+    height: MENU_HEIGHT,
+    paddingVertical: MENU_PADDING,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
+  },
+  option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: OPTION_HEIGHT, paddingHorizontal: 12 },
+  optionText: { color: colors.text, fontSize: 14 },
+  optionTextOn: { color: colors.primary, fontWeight: '700' },
   label: { color: colors.text, fontSize: 15 },
   description: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
   value: { color: colors.textSecondary, fontSize: 13, marginRight: 6 },
