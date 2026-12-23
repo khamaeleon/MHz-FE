@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엠식스미디어 | M6Media Co., Ltd</title>
+<meta name="description" content="주식회사 엠식스미디어(M6Media Co., Ltd)는 라디오 앱 메가헤르츠(MHz)를 만들고 운영합니다.">
+<link rel="canonical" href="https://m6media.adpilot.co.kr/">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root {
+  --blue: #4350f0;
+  --deep: #1b2170;
+  --ink: #151936;
+  --muted: #555b80;
+  --pale: #eceeff;
+  --red: #ff3b30;
+  --pad: clamp(20px, 5vw, 72px);
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font: 400 1.0625rem/1.7 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: var(--ink); background: #fff; word-break: keep-all; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+h1, h2 { font-weight: 700; letter-spacing: -.03em; line-height: 1.2; text-wrap: balance; }
+h2 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); }
+
+.top { background: var(--blue); color: #fff; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 24px var(--pad); }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 1.125rem; text-decoration: none; white-space: nowrap; }
+.brand img { height: 28px; width: auto; }
+.bar nav { display: flex; gap: clamp(14px, 3vw, 32px); }
+.bar nav a { text-decoration: none; padding: 8px 0; white-space: nowrap; }
+.bar nav a:hover { text-decoration: underline; }
+
+.intro { padding: clamp(56px, 10vw, 128px) var(--pad) clamp(48px, 7vw, 88px); }
+.intro h1 { font-size: clamp(2.5rem, 7.4vw, 6.25rem); line-height: 1.1; letter-spacing: -.045em; }
+.intro p { margin-top: 28px; max-width: 34em; font-size: clamp(1.0625rem, 1.5vw, 1.25rem); }
+
+/* 라디오 다이얼: 바늘을 끌면 그 주파수의 서울 채널 이름이 나온다 */
+.dial { background: var(--deep); padding: 28px var(--pad) 32px; }
+.readout { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 20px; min-height: 3.5rem; }
+.readout b { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.readout span { font-size: 1.125rem; }
+.scale { position: relative; height: 112px; margin-top: 12px; touch-action: pan-y; }
+.scale i { position: absolute; bottom: 34px; width: 1px; height: 14px; background: #8d95e6; }
+.scale i.full { height: 26px; }
+.scale i.station { width: 3px; height: 44px; margin-left: -1px; border-radius: 2px; background: #fff; }
+.scale em { position: absolute; bottom: 0; transform: translateX(-50%); font-style: normal; font-size: .875rem; color: #c9ceff; font-variant-numeric: tabular-nums; }
+.needle { position: absolute; top: 0; bottom: 28px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--red); transition: left .28s cubic-bezier(.2, .8, .2, 1); }
+.needle::before { content: ''; position: absolute; top: 0; left: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--red); }
+.scale input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; }
+.scale:focus-within { outline: 3px solid #fff; outline-offset: 8px; border-radius: 4px; }
+.dial small { display: block; margin-top: 16px; font-size: .875rem; color: #c9ceff; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: clamp(40px, 8vw, 120px); align-items: end; padding: clamp(72px, 10vw, 136px) var(--pad) 0; max-width: 1280px; }
+.app > div { padding-bottom: clamp(56px, 8vw, 112px); }
+.app p { margin-top: 20px; max-width: 34em; }
+.app ul { list-style: none; padding: 0; margin-top: 36px; display: grid; gap: 20px; max-width: 34em; }
+.app li strong { display: block; font-size: 1.1875rem; line-height: 1.5; }
+.app li { color: var(--muted); }
+.app li strong { color: var(--ink); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-top: 40px; }
+.button { background: var(--blue); color: #fff; text-decoration: none; font-weight: 700; padding: 14px 26px; border-radius: 999px; }
+.button:hover { background: var(--deep); }
+.button:focus-visible { outline-color: var(--ink); }
+.shot { height: clamp(420px, 46vw, 560px); overflow: hidden; border-radius: 36px 36px 0 0; border: 10px solid var(--ink); border-bottom: 0; }
+.shot img { display: block; width: 100%; height: auto; }
+
+.company { background: var(--pale); padding: clamp(64px, 9vw, 120px) var(--pad); }
+.company dl { margin-top: 36px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 14px clamp(28px, 6vw, 88px); }
+.company dt { color: var(--muted); }
+.company dd { font-weight: 500; overflow-wrap: anywhere; }
+.company p { margin-top: 44px; max-width: 40em; }
+
+footer { padding: 32px var(--pad) 48px; font-size: .9375rem; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .app > div { padding-bottom: 0; }
+  .shot { max-width: 320px; width: 100%; justify-self: center; }
+  .scale em.half { display: none; }
+}
+@media (max-width: 480px) {
+  .bar { padding-block: 18px; }
+  .bar nav { font-size: .9375rem; }
+  .company dl { grid-template-columns: 1fr; gap: 2px; }
+  .company dd { margin-bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .needle { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="/"><img src="/mark-white.png" alt="M6">엠식스미디어</a>
+    <nav aria-label="페이지 안"><a href="#app">앱</a><a href="#company">회사 정보</a></nav>
+  </div>
+  <div class="intro">
+    <h1>라디오를 듣는<br>앱을 만듭니다</h1>
+    <p>엠식스미디어는 국내 라디오를 한곳에서 듣는 앱 메가헤르츠(MHz)를 만들고 운영합니다.</p>
+  </div>
+  <div class="dial">
+    <div class="readout" aria-hidden="true"><b id="freq">97.3 MHz</b><span id="name">KBS 1라디오</span></div>
+    <div class="scale" id="scale">
+      <div class="needle" id="needle"></div>
+      <input id="tune" type="range" min="87.5" max="108" step="0.1" value="97.3" aria-label="주파수 맞추기" aria-valuetext="97.3 MHz, KBS 1라디오">
+    </div>
+    <small>바늘을 움직여 메가헤르츠에서 들을 수 있는 서울 FM 채널을 찾아보세요.</small>
+  </div>
+</header>
+
+<main>
+  <section class="app" id="app">
+    <div>
+      <h2>메가헤르츠(MHz)</h2>
+      <p>방송사마다 앱을 따로 설치하지 않아도 지상파와 공영, 교통, 종교 라디오를 한 앱에서 들을 수 있습니다.</p>
+      <ul>
+        <li><strong>실시간 듣기</strong>채널을 누르면 바로 재생되고, 다른 앱을 쓰는 동안에도 이어집니다.</li>
+        <li><strong>편성표와 선곡표</strong>지금 하는 프로그램과 방금 나온 노래를 확인합니다. KBS, MBC, SBS 채널에서 제공합니다.</li>
+        <li><strong>보이는 라디오</strong>영상을 함께 내보내는 채널은 스튜디오 화면도 볼 수 있습니다.</li>
+      </ul>
+      <div class="links">
+        <a class="button" href="https://mhz.adpilot.co.kr/">웹에서 들어보기</a>
+        <a href="https://mhz.adpilot.co.kr/privacy/">개인정보처리방침</a>
+      </div>
+      <p>Android 앱은 Google Play 출시를 준비하고 있습니다.</p>
+    </div>
+    <div class="shot"><img src="/mhz-schedule.webp" width="640" height="1138" alt="메가헤르츠 앱의 편성표 화면. 날짜별 프로그램과 지금 방송 중인 프로그램이 표시되어 있다."></div>
+  </section>
+
+  <section class="company" id="company">
+    <h2>회사 정보</h2>
+    <dl>
+      <dt>회사명</dt><dd>주식회사 엠식스미디어</dd>
+      <dt>영문 회사명</dt><dd lang="en">M6Media Co., Ltd</dd>
+      <dt>대표자</dt><dd>조강준 <span lang="en">(CHO KANGJOON)</span></dd>
+      <!-- 상세 주소(동·호수)는 아파트라 공개하지 않는다. 영문 주소는 영문 사업자등록증명 표기 그대로 -->
+      <dt>주소</dt><dd>인천광역시 남동구 석산로 138<br><span lang="en">138 Seoksan-ro, Namdong-gu, Incheon, Republic of Korea</span></dd>
+      <dt>사업자등록번호</dt><dd>160-81-03254</dd>
+      <dt>이메일</dt><dd><a href="mailto:ytkim.develop@gmail.com">ytkim.develop@gmail.com</a></dd>
+    </dl>
+    <p lang="en">M6Media Co., Ltd is a Korean company that develops and operates MHz, an app for listening to Korean radio stations.</p>
+  </section>
+</main>
+
+<footer>메가헤르츠는 각 방송사의 공식 앱이 아니며, 방송과 채널 이름의 권리는 해당 방송사에 있습니다.</footer>
+
+<script>
+// 서울 FM 채널 (src/data/channels.ts 와 같은 주파수)
+const stations = [
+  [89.1, 'KBS 쿨FM'], [89.7, 'WBS 원음방송'], [90.7, 'iFM 경인방송'], [91.9, 'MBC FM4U'], [93.1, 'KBS 클래식FM'],
+  [93.9, 'CBS 음악FM'], [94.5, 'YTN 라디오'], [95.1, 'TBS FM'], [95.9, 'MBC 표준FM'], [97.3, 'KBS 1라디오'],
+  [98.1, 'CBS 표준FM'], [99.1, '국악방송'], [99.9, 'TBN 경인교통방송'], [100.9, '국방FM'], [101.3, 'TBS eFM'],
+  [101.9, 'BBS 불교방송'], [103.5, 'SBS 러브FM'], [104.5, 'EBS FM'], [104.9, 'KBS 3라디오'], [105.3, 'CPBC 가톨릭평화방송'],
+  [106.1, 'KBS 2라디오'], [106.9, 'FEBC 극동방송'], [107.7, 'SBS 파워FM'],
+];
+const MIN = 87.5, MAX = 108;
+const $ = (id) => document.getElementById(id);
+const scale = $('scale'), needle = $('needle'), tune = $('tune');
+const at = (f) => ((f - MIN) / (MAX - MIN)) * 100 + '%';
+
+function mark(tag, f, cls, text) {
+  const el = document.createElement(tag);
+  el.style.left = at(f);
+  el.className = cls;
+  if (text) el.textContent = text;
+  el.setAttribute('aria-hidden', 'true');
+  scale.insertBefore(el, needle);
+}
+for (let x = 176; x <= 216; x++) mark('i', x / 2, x % 2 ? '' : 'full');
+for (let f = 88; f <= 108; f += 2) mark('em', f, f % 4 ? 'half' : '', String(f));
+stations.forEach(([f]) => mark('i', f, 'station'));
+
+let current = 9;
+function select(i) {
+  current = Math.max(0, Math.min(stations.length - 1, i));
+  const [f, name] = stations[current];
+  needle.style.left = at(f);
+  $('freq').textContent = f.toFixed(1) + ' MHz';
+  $('name').textContent = name;
+  tune.value = f;
+  tune.setAttribute('aria-valuetext', f.toFixed(1) + ' MHz, ' + name);
+}
+const nearest = (f) => stations.reduce((b, s, i) => (Math.abs(s[0] - f) < Math.abs(stations[b][0] - f) ? i : b), 0);
+tune.addEventListener('input', () => select(nearest(+tune.value)));
+// 방향키는 0.1 MHz 가 아니라 채널 단위로 움직인다
+tune.addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  select(current + step);
+});
+select(current);
+</script>
+</body>
+</html>
