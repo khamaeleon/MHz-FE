@@ -221,11 +221,11 @@ export function favoriteRows(args: {
   return rows;
 }
 
-/** AI음원모음: 어드민 '유튜브 채널' 탭에서 고른 유튜브 재생목록·영상 (화면이 켜져 있을 때만 재생) */
+/** AI음원모음: 어드민 '유튜브 채널' 탭에서 고른 유튜브 재생목록·영상 */
 export function aiRows(args: { youtube: YoutubeItem[]; loading: boolean; error: string | null; reload: () => void }): Row[] {
   const { youtube, loading, error, reload } = args;
   const rows: Row[] = [
-    { kind: 'section', key: 's-ai', title: 'AI 음원 모음', note: 'YouTube · 화면이 켜져 있을 때만 재생' },
+    { kind: 'section', key: 's-ai', title: 'AI 음원 모음', note: 'YouTube' },
   ];
   if (youtube.length) {
     pushPairs(rows, youtube.map<Cell>((item) => ({ kind: 'youtube', key: `yt-${item.id}`, item })));

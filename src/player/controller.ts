@@ -164,7 +164,9 @@ export async function pause() {
 }
 
 /** 유튜브를 틀기 전에 라디오를 멈춘다. 주소를 받는 중이던 재생도 취소해서 나중에 겹쳐 나오지 않게 한다 */
-export async function suspendRadio() {
+export async function suspendRadio(release = false) {
+  // release: 알림 플레이어까지 내린다. 팟캐스트 회차는 멈춘 곳을 기억하도록 일시정지만
+  if (release && !getChannel(usePlayerStore.getState().currentId)?.onDemand) return stop();
   cancelPreroll();
   requestSeq++;
   usePlayerStore.setState({ loading: false });

@@ -3,6 +3,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -18,6 +19,7 @@ import { startCellularGuard } from '../src/player/cellularGuard';
 import { playChannelById } from '../src/player/controller';
 import { useNowPlayingSync } from '../src/player/useNowPlayingSync';
 import { setupPlayer } from '../src/player/engine';
+import { YT_BACKGROUND_TEST } from '../src/player/youtubeBackground';
 import { usePrefs, waitForPrefs } from '../src/store/prefs';
 import { darkColors } from '../src/theme';
 import { applyNativeTheme, useColors, useScheme } from '../src/useTheme';
@@ -31,6 +33,12 @@ export const unstable_settings = { initialRouteName: '(tabs)' };
 
 /** 시작 광고를 재생할 때 스플래시를 보여 주는 시간 (앱 시작부터) */
 const SPLASH_SHOW_MS = 7000;
+/**
+ * Android 는 화면을 위에 열면 아래 화면을 떼어 내서 LIVE 의 유튜브 플레이어(WebView)가 멈춘다.
+ * 투명 모달로 열면 아래 화면이 남는다(배경색이 있어 보이는 것은 같다).
+ */
+const KEEP_BELOW = YT_BACKGROUND_TEST && Platform.OS === 'android' ? ({ presentation: 'transparentModal', animation: 'default' } as const) : undefined;
+
 /** 시작 광고가 꺼져 있거나 못 받았거나 일찍 끝나도 스플래시를 보여 주는 최소 시간 (앱 시작부터) */
 const SPLASH_MIN_MS = 5000;
 const appStartedAt = Date.now();
@@ -133,7 +141,11 @@ export default function RootLayout() {
             // 플레이어는 테마와 상관없이 늘 어둡다
             options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', contentStyle: { backgroundColor: darkColors.bg } }}
           />
-          <Stack.Screen name="favorites" />
+          {/* 유튜브를 들으며 열 수 있는 화면들 */}
+          <Stack.Screen name="favorites" options={KEEP_BELOW} />
+          <Stack.Screen name="search" options={KEEP_BELOW} />
+          <Stack.Screen name="faq" options={KEEP_BELOW} />
+          <Stack.Screen name="policies" options={KEEP_BELOW} />
         </Stack>
         {splashMounted && <AnimatedSplash visible={showSplash} onShown={hideNativeSplash} onHidden={unmountSplash} />}
       </SafeAreaProvider>

@@ -9,7 +9,7 @@ import { YT_BACKGROUND_SCRIPT, YT_BACKGROUND_TEST } from '../player/youtubeBackg
 import { parseYoutubeMessage, youtubeCommandMessage, type YoutubeStatus } from '../player/youtubeMessage';
 import { registerYoutubePlayer } from '../player/youtubeSession';
 
-/** 실험 전용(Android): 앱을 내려도 소리가 막히지 않게 하는 포그라운드 서비스 (modules/yt-background-test) */
+/** Android: 앱을 내려도 소리가 막히지 않게 하는 포그라운드 서비스 (modules/yt-background-test) */
 const backgroundService = YT_BACKGROUND_TEST
   ? requireOptionalNativeModule<{ start(): void; stop(): void }>('YtBackgroundTest')
   : null;
@@ -23,7 +23,11 @@ export function YoutubePlayer({ url, onStatus }: { url: string; onStatus?: (stat
   useEffect(() => {
     if (!onStatus) return;
     return registerYoutubePlayer((command) =>
-      web.current?.injectJavaScript(`window.postMessage(${JSON.stringify(youtubeCommandMessage(command))}, '*'); true;`),
+      web.current?.injectJavaScript(
+        YT_BACKGROUND_TEST
+          ? `window.__mhzCtl && window.__mhzCtl.${command}(); true;`
+          : `window.postMessage(${JSON.stringify(youtubeCommandMessage(command))}, '*'); true;`,
+      ),
     );
   }, [onStatus]);
 

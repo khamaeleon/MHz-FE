@@ -3,13 +3,14 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { youtubeEmbedUrl, type YoutubeItem } from '../api/youtube';
 import { kstTime, slotProgress, type ChannelLive } from '../api/client';
 import { frequencyLabel, hasVisual, liveLabel, type Channel } from '../data/channels';
 import { playChannelById, playNext, playPrev, togglePlay } from '../player/controller';
 import { usePlaybackStatus } from '../player/usePlaybackStatus';
+import { YT_BACKGROUND_TEST, youtubeDirectEmbedUrl } from '../player/youtubeBackground';
 import type { YoutubeStatus } from '../player/youtubeMessage';
 import { closeYoutube, skipYoutubeAd, stepYoutube, toggleYoutube } from '../player/youtubeSession';
 import { usePlayerStore } from '../store/player';
@@ -25,6 +26,7 @@ import { YoutubePlayer } from './YoutubePlayer';
  * - LiveHero: 맨 위 기본 상태. 방송 이미지 + 아래에 붙은 재생 바(재생·이전·다음·플레이어 열기, 남은 시간)
  * - LiveHeroCompact: 스크롤하면 상단에 고정되는 작은 바
  * - YoutubeHero: 유튜브를 고르면 같은 카드의 이미지 자리에 유튜브 플레이어가 나온다(버튼·크기 동일)
+ * - YoutubeCompact: 유튜브를 듣는 동안 스크롤하면 하단에 뜨는 작은 바
  * 보여 주는 채널은 재생 중 → 마지막에 들은 → 첫 채널 (재생 전이면 일시정지 상태로 보인다).
  */
 
@@ -186,16 +188,31 @@ export function LiveHero({ channel, live, tick, musicLine }: Props & MusicLine) 
 }
 
 /**
- * 유튜브를 재생하는 동안의 상단 플레이어. LiveHero 와 같은 카드·버튼을 쓴다.
- * YouTube 정책: 플레이어 위에 아무것도 얹지 않고, 스크롤해도 가려지지 않게 화면 위에 고정하며(app/(tabs)/index.tsx),
- * 앱이 화면에서 내려가면 플레이어를 없애 소리를 끊는다.
+ * 유튜브를 재생하는 동안의 상단 플레이어. LiveHero 와 같은 카드이고 목록과 함께 스크롤된다.
+ * 영상이 화면 밖으로 올라가도 재생은 이어지고 하단 YoutubeCompact 로 조작한다
+ * (영상이 안 보이는 재생은 YouTube 정책에 어긋남 — 2026-12-23 사용자가 위험을 알고 결정).
+ * 앱을 내린 뒤의 재생은 src/player/youtubeBackground.ts.
  */
 export function YoutubeHero({ item }: { item: YoutubeItem }) {
   const styles = useStyles();
+  return (
+    <View style={styles.card}>
+      <YoutubeVideo item={item} />
+      <YoutubeControls item={item} />
+    </View>
+  );
+}
+
+/** 앱의 백그라운드 재생은 유튜브 플레이어를 최상위 페이지로 연다(youtubeBackground.ts). 웹은 서버의 퍼가기 페이지 */
+const youtubeUrl = (item: YoutubeItem) =>
+  YT_BACKGROUND_TEST && Platform.OS !== 'web' ? youtubeDirectEmbedUrl(item.kind, item.yt_id) : youtubeEmbedUrl(item.kind, item.yt_id);
+
+function YoutubeVideo({ item }: { item: YoutubeItem }) {
+  const styles = useStyles();
   const phase = useYoutubeStore((s) => s.phase);
-  const playing = useYoutubeStore((s) => s.phase === 'player' && (s.status?.playing ?? true));
   const [active, setActive] = useState(AppState.currentState === 'active');
   useEffect(() => {
+    if (YT_BACKGROUND_TEST) return; // 앱을 내려도 플레이어를 없애지 않는다
     const sub = AppState.addEventListener('change', (s) => {
       setActive(s === 'active');
       if (s !== 'active') useYoutubeStore.setState({ status: null });
@@ -205,39 +222,52 @@ export function YoutubeHero({ item }: { item: YoutubeItem }) {
   const onStatus = useCallback((status: YoutubeStatus) => useYoutubeStore.setState({ status }), []);
 
   return (
-    <View style={styles.card}>
-      <View style={styles.media}>
-        {phase === 'player' && active ? (
-          <YoutubePlayer key={item.id} url={youtubeEmbedUrl(item.kind, item.yt_id)} onStatus={onStatus} />
-        ) : (
-          <>
-            {item.thumbnail_url && (
-              <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-            )}
-            <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.shade} />
-            {phase === 'loading' && <ActivityIndicator color="#FFFFFF" style={StyleSheet.absoluteFill} />}
-            <View style={styles.mediaText}>
-              <Text style={styles.title} numberOfLines={1}>
-                {item.title}
-              </Text>
-            </View>
-            {phase === 'ad' && (
-              <Pressable hitSlop={8} onPress={skipYoutubeAd} style={styles.skip} accessibilityRole="button">
-                <Text style={styles.skipText}>광고 건너뛰기</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </View>
-      <YoutubeProgress />
+    <View style={styles.media}>
+      {phase === 'player' && (active || YT_BACKGROUND_TEST) ? (
+        <YoutubePlayer key={item.id} url={youtubeUrl(item)} onStatus={onStatus} />
+      ) : (
+        <>
+          {item.thumbnail_url && (
+            <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+          )}
+          <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.shade} />
+          {phase === 'loading' && <ActivityIndicator color="#FFFFFF" style={StyleSheet.absoluteFill} />}
+          <View style={styles.mediaText}>
+            <Text style={styles.title} numberOfLines={1}>
+              {item.title}
+            </Text>
+          </View>
+          {phase === 'ad' && (
+            <Pressable hitSlop={8} onPress={skipYoutubeAd} style={styles.skip} accessibilityRole="button">
+              <Text style={styles.skipText}>광고 건너뛰기</Text>
+            </Pressable>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+function useYoutubeControls(item: YoutubeItem) {
+  const phase = useYoutubeStore((s) => s.phase);
+  const playing = useYoutubeStore((s) => s.phase === 'loading' || s.phase === 'ad' || (s.phase === 'player' && (s.status?.playing ?? true)));
+  return { playing, line: phase === 'ad' ? AD_NOTICE : item.channel_title || 'YouTube' };
+}
+
+function YoutubeControls({ item }: { item: YoutubeItem }) {
+  const styles = useStyles();
+  const { playing, line } = useYoutubeControls(item);
+  return (
+    <View>
+      <YoutubeProgress style={styles.bar} />
       <View style={styles.controls}>
-        <PlayButton size={38} playing={playing || phase === 'ad' || phase === 'loading'} onPress={toggleYoutube} />
+        <PlayButton size={38} playing={playing} onPress={toggleYoutube} />
         <View style={styles.controlText}>
           <Text style={styles.channel} numberOfLines={1}>
             {item.title}
           </Text>
           <Text style={styles.time} numberOfLines={1}>
-            {phase === 'ad' ? AD_NOTICE : item.channel_title || 'YouTube'}
+            {line}
           </Text>
         </View>
         <IconButton name="play-skip-back" label="이전 영상" onPress={() => stepYoutube(-1)} />
@@ -248,12 +278,39 @@ export function YoutubeHero({ item }: { item: YoutubeItem }) {
   );
 }
 
+/** 스크롤했을 때 하단의 작은 재생 바(라디오의 LiveHeroCompact 와 같은 모양). 누르면 맨 위로 올라가 영상을 보여 준다 */
+export function YoutubeCompact({ item, onPress }: { item: YoutubeItem; onPress: () => void }) {
+  const styles = useStyles();
+  const { playing, line } = useYoutubeControls(item);
+  return (
+    <Pressable onPress={onPress} style={styles.compact} accessibilityLabel="맨 위로">
+      <View style={styles.compactThumb}>
+        {item.thumbnail_url && (
+          <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+        )}
+      </View>
+      <View style={styles.controlText}>
+        <Text style={styles.compactTitle} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text style={styles.time} numberOfLines={1}>
+          {line}
+        </Text>
+      </View>
+      <PlayButton size={32} playing={playing} onPress={toggleYoutube} />
+      <IconButton name="play-skip-forward" label="다음 영상" onPress={() => stepYoutube(1)} />
+      <IconButton name="close" label="유튜브 닫기" onPress={closeYoutube} />
+      <YoutubeProgress style={styles.compactBar} />
+    </Pressable>
+  );
+}
+
 /** 진행 바. 1초마다 바뀌므로 플레이어가 같이 다시 그려지지 않게 떼어 둔다 */
-function YoutubeProgress() {
+function YoutubeProgress({ style }: { style: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   const percent = useYoutubeStore((s) => (s.status?.duration ? Math.min(100, (s.status.time / s.status.duration) * 100) : 0));
   return (
-    <View style={styles.bar}>
+    <View style={style}>
       <View style={[styles.barFill, { width: `${percent}%` }]} />
     </View>
   );
