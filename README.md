@@ -64,7 +64,7 @@ scripts/bootstrap.sh     # 처음 설정용
 
 ## 출시 전에 바꿀 것
 
-- `app.json`의 `bundleIdentifier`, `package` (`com.m6media.mhz`)
+- `app.json`의 `bundleIdentifier`(iOS `com.m6media.mhz`), `package`(Android `com.m6media.megahertz`)
 - `app/(tabs)/my.tsx`의 `SUPPORT_EMAIL`
 
 ## 아직 없는 것 (기획서 P1)

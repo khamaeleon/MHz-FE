@@ -30,7 +30,7 @@
       }
     },
     "android": {
-      "package": "com.m6media.mhz",
+      "package": "com.m6media.megahertz",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0E0E12"
