@@ -18,6 +18,12 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "production-yt": {
+      "extends": "production",
+      "env": {
+        "EXPO_PUBLIC_YT_BACKGROUND_TEST": "1"
+      }
     }
   },
   "submit": {
