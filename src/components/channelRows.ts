@@ -3,6 +3,7 @@ import type { LiveLoadState } from '../api/musicLive';
 import type { YoutubeItem } from '../api/youtube';
 import { CATEGORIES, type Channel } from '../data/channels';
 import { musicGenre, type LiveChannel, type MusicGenre, type Podcast } from '../data/musicChannels';
+import { findYoutubeFavorite, isYoutubeFavorite } from '../data/youtubeFavorites';
 import { PODCAST_CATEGORIES, type PodcastCategory } from '../data/podcasts';
 
 /**
@@ -194,8 +195,8 @@ export function podcastRows(args: { categoryId: PodcastCategoryId; podcasts: Pod
 }
 
 /**
- * 즐겨찾기: 별을 누른 채널(라디오·뮤직·팟캐스트)을 추가한 순서대로. 즐겨찾기 화면(app/favorites.tsx)과 같은 기준으로
- * 어드민에서 끈 라디오 채널·팟캐스트 채널, 지금 방송하지 않는 라이브 방송국은 빠진다.
+ * 즐겨찾기: 별을 누른 채널(라디오·뮤직·팟캐스트·유튜브)을 추가한 순서대로. 즐겨찾기 화면(app/favorites.tsx)과 같은 기준으로
+ * 어드민에서 끈 라디오 채널·팟캐스트 채널·유튜브, 지금 방송하지 않는 라이브 방송국은 빠진다.
  */
 export function favoriteRows(args: {
   favorites: string[];
@@ -204,17 +205,27 @@ export function favoriteRows(args: {
   liveRooms: LiveChannel[];
   podcasts: Podcast[];
   songs: Record<string, string | null>;
+  youtube: YoutubeItem[];
+  youtubeLoading: boolean;
+  youtubeError: string | null;
+  reloadYoutube: () => void;
   showAds: boolean;
 }): Row[] {
-  const { favorites, channels, live, liveRooms, podcasts, songs, showAds } = args;
+  const { favorites, channels, live, liveRooms, podcasts, songs, youtube, youtubeLoading, youtubeError, reloadYoutube, showAds } = args;
   const cells = favorites.flatMap<Cell>((id) => {
     const radio = channels.find((c) => c.id === id);
     if (radio) return [{ kind: 'channel', key: id, channel: radio, now: live.get(id)?.now ?? null }];
     const podcast = podcasts.find((p) => p.channel.id === id);
     if (podcast) return [podcastCell(podcast, songs)];
+    const item = findYoutubeFavorite(id, youtube);
+    if (item) return [{ kind: 'youtube', key: id, item }];
     const room = liveRooms.find((l) => l.channel.id === id);
     return room ? [{ kind: 'channel', key: id, channel: room.channel, subtitle: liveSubtitle(room) }] : [];
   });
+  if (!cells.length && !youtube.length && favorites.some(isYoutubeFavorite)) {
+    if (youtubeLoading) return [{ kind: 'empty', key: 'e-fav', text: '불러오는 중이에요' }];
+    if (youtubeError) return [{ kind: 'empty', key: 'e-fav', text: '목록을 불러오지 못했어요', onRetry: reloadYoutube }];
+  }
   if (!cells.length) return [{ kind: 'empty', key: 'e-fav', text: favorites.length ? '즐겨찾기한 채널이 지금은 방송하지 않아요' : '채널 카드의 별을 눌러 즐겨찾기를 추가해 보세요' }];
   const rows: Row[] = [];
   pushPairs(rows, withAds(cells, adPositions(cells.length, false), showAds));

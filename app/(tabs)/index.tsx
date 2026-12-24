@@ -46,6 +46,7 @@ import { YoutubeCard } from '../../src/components/YoutubeCard';
 import { isChannelActive, useActiveChannels } from '../../src/data/activeChannels';
 import { CATEGORIES, getChannel, isMusicOrPodcast } from '../../src/data/channels';
 import { isLiveChannelId, podcastCategory, useLiveRooms, usePodcasts } from '../../src/data/musicChannels';
+import { isYoutubeFavorite } from '../../src/data/youtubeFavorites';
 import { usePreviewGroup } from '../../src/preview';
 import { leaveYoutube, returnYoutube } from '../../src/player/youtubeSession';
 import { usePlayerStore } from '../../src/store/player';
@@ -174,7 +175,9 @@ export default function LiveScreen() {
   // 즐겨찾기에는 라이브 방송국도 있어서 라이브 목록을 같이 받는다
   const { state: liveState, reload: reloadLive } = useInliveLiveRefresh(isMusic || isFavorites);
   const songs = useInstationSongs(isMusic || isPodcast || isFavorites);
-  const youtube = useYoutubeItems(isAi);
+  const youtubeItem = useYoutubeStore((s) => s.item);
+  // 재생 중이면 다른 목록을 보고 있어도 받는다(이전/다음 버튼이 도는 목록)
+  const youtube = useYoutubeItems(isAi || !!youtubeItem || (isFavorites && favorites.some(isYoutubeFavorite)));
 
   // 하단 탭바로 다른 탭에서 LIVE 로 옮겨 왔을 때만 광고를 새로 받는다(플레이어·검색에서 돌아올 때는 그대로).
   // 처음 들어올 때는 칸이 알아서 받는다. 실제 요청은 화면 전환이 끝난 뒤 칸마다 나눠서 한다(refreshNativeAds)
@@ -211,7 +214,6 @@ export default function LiveScreen() {
   const heroLine = isMusicOrPodcast(hero) ? (heroMusic?.song ?? hero.subtitle ?? null) : null;
 
   // 유튜브를 고르면 같은 자리의 플레이어가 유튜브로 바뀐다. 다른 화면으로 가도 이어서 재생한다
-  const youtubeItem = useYoutubeStore((s) => s.item);
   useFocusEffect(
     useCallback(() => {
       returnYoutube();
@@ -236,7 +238,19 @@ export default function LiveScreen() {
         : isPodcast
         ? podcastRows({ categoryId: podcastCategoryId, podcasts, songs, showAds: adAreas.liveNative })
         : isFavorites
-        ? favoriteRows({ favorites, channels: all, live, liveRooms, podcasts, songs, showAds: adAreas.liveNative })
+        ? favoriteRows({
+            favorites,
+            channels: all,
+            live,
+            liveRooms,
+            podcasts,
+            songs,
+            youtube: youtubeItems,
+            youtubeLoading: youtube.loading,
+            youtubeError: youtube.error,
+            reloadYoutube,
+            showAds: adAreas.liveNative,
+          })
         : isMusic
         ? musicRows({
             categoryId: musicCategoryId,

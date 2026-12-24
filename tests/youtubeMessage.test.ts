@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseYoutubeMessage, stepItem } from '../src/player/youtubeMessage.ts';
+import { clockLabel, parseYoutubeMessage, seekTarget, stepItem, youtubeCommandMessage } from '../src/player/youtubeMessage.ts';
 
 test('재생·버퍼링은 재생 중, 일시정지·끝은 멈춤', () => {
   assert.deepEqual(parseYoutubeMessage('{"type":"mhz-yt","state":1,"time":5,"duration":60}'), { playing: true, time: 5, duration: 60 });
@@ -22,4 +22,15 @@ test('이전/다음은 목록을 돌고, 목록에 없으면 처음부터', () =
   assert.equal(stepItem(list, 1, -1)?.id, 3);
   assert.equal(stepItem(list, 9, -1)?.id, 1);
   assert.equal(stepItem([], 1, 1), null);
+});
+
+test('재생 시간 표시', () => {
+  assert.deepEqual([0, 65, 3600, 10234.9].map(clockLabel), ['0:00', '1:05', '1:00:00', '2:50:34']);
+});
+
+test('진행 바에서 누른 위치를 초로 바꾸고 바 밖은 양 끝으로', () => {
+  assert.deepEqual([-20, 0, 50, 100, 130].map((x) => seekTarget(x, 100, 250)), [0, 0, 125, 250, 250]);
+  assert.equal(seekTarget(50, 0, 250), 0);
+  assert.equal(seekTarget(50, 100, 0), 0);
+  assert.deepEqual(youtubeCommandMessage('seek', 125), { type: 'mhz-yt', command: 'seek', time: 125 });
 });

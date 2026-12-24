@@ -142,6 +142,10 @@ export default function RootLayout() {
             options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', contentStyle: { backgroundColor: darkColors.bg } }}
           />
           {/* 유튜브를 들으며 열 수 있는 화면들 */}
+          <Stack.Screen
+            name="youtube"
+            options={{ ...KEEP_BELOW, animation: 'slide_from_bottom', contentStyle: { backgroundColor: darkColors.bg } }}
+          />
           <Stack.Screen name="favorites" options={KEEP_BELOW} />
           <Stack.Screen name="search" options={KEEP_BELOW} />
           <Stack.Screen name="faq" options={KEEP_BELOW} />

@@ -22,11 +22,11 @@ export function YoutubePlayer({ url, onStatus }: { url: string; onStatus?: (stat
 
   useEffect(() => {
     if (!onStatus) return;
-    return registerYoutubePlayer((command) =>
+    return registerYoutubePlayer((command, time) =>
       web.current?.injectJavaScript(
         YT_BACKGROUND_TEST
-          ? `window.__mhzCtl && window.__mhzCtl.${command}(); true;`
-          : `window.postMessage(${JSON.stringify(youtubeCommandMessage(command))}, '*'); true;`,
+          ? `window.__mhzCtl && window.__mhzCtl.${command}(${time ?? ''}); true;`
+          : `window.postMessage(${JSON.stringify(youtubeCommandMessage(command, time))}, '*'); true;`,
       ),
     );
   }, [onStatus]);

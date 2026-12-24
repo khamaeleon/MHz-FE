@@ -207,6 +207,8 @@ export function YoutubeHero({ item }: { item: YoutubeItem }) {
 const youtubeUrl = (item: YoutubeItem) =>
   YT_BACKGROUND_TEST && Platform.OS !== 'web' ? youtubeDirectEmbedUrl(item.kind, item.yt_id) : youtubeEmbedUrl(item.kind, item.yt_id);
 
+const openYoutubeDetail = () => router.push('/youtube');
+
 function YoutubeVideo({ item }: { item: YoutubeItem }) {
   const styles = useStyles();
   const phase = useYoutubeStore((s) => s.phase);
@@ -224,7 +226,10 @@ function YoutubeVideo({ item }: { item: YoutubeItem }) {
   return (
     <View style={styles.media}>
       {phase === 'player' && (active || YT_BACKGROUND_TEST) ? (
-        <YoutubePlayer key={item.id} url={youtubeUrl(item)} onStatus={onStatus} />
+        <>
+          <YoutubePlayer key={item.id} url={youtubeUrl(item)} onStatus={onStatus} />
+          <YoutubeCover key={`cover-${item.id}`} item={item} />
+        </>
       ) : (
         <>
           {item.thumbnail_url && (
@@ -237,18 +242,54 @@ function YoutubeVideo({ item }: { item: YoutubeItem }) {
               {item.title}
             </Text>
           </View>
-          {phase === 'ad' && (
-            <Pressable hitSlop={8} onPress={skipYoutubeAd} style={styles.skip} accessibilityRole="button">
-              <Text style={styles.skipText}>광고 건너뛰기</Text>
-            </Pressable>
-          )}
         </>
+      )}
+      {/* 유튜브 플레이어를 직접 조작하지 못하게 덮는 투명한 막. 누르면 상세 화면(라디오와 같음) */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={openYoutubeDetail}
+        accessibilityRole="button"
+        accessibilityLabel="유튜브 상세 화면 열기"
+      />
+      {phase === 'ad' && (
+        <Pressable hitSlop={8} onPress={skipYoutubeAd} style={styles.skip} accessibilityRole="button">
+          <Text style={styles.skipText}>광고 건너뛰기</Text>
+        </Pressable>
       )}
     </View>
   );
 }
 
-function useYoutubeControls(item: YoutubeItem) {
+/** 유튜브가 재생을 시작하며 띄우는 제목·버튼이 사라지기까지(웹). 앱에서는 youtubeBackground.ts 가 아예 숨긴다 */
+const WEB_UI_MS = 4000;
+/** 이만큼 지나도 재생되지 않으면 유튜브의 안내(오류 등)를 볼 수 있게 걷는다 */
+const COVER_MAX_MS = 10_000;
+
+/** 재생이 시작될 때까지 플레이어를 가리는 대표 이미지. 웹에서는 멈춘 동안에도 가린다(유튜브 버튼이 다시 뜬다) */
+function YoutubeCover({ item }: { item: YoutubeItem }) {
+  const running = useYoutubeStore((s) => !!s.status?.playing && s.status.time >= 1);
+  const [started, setStarted] = useState(false);
+  const [clear, setClear] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (!running) return;
+    setStarted(true);
+    const timer = setTimeout(() => setClear(true), Platform.OS === 'web' ? WEB_UI_MS : 0);
+    return () => {
+      clearTimeout(timer);
+      if (Platform.OS === 'web') setClear(false);
+    };
+  }, [running]);
+  useEffect(() => {
+    if (started) return;
+    const timer = setTimeout(() => setGaveUp(true), COVER_MAX_MS);
+    return () => clearTimeout(timer);
+  }, [started]);
+  if (clear || (gaveUp && !started) || !item.thumbnail_url) return null;
+  return <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />;
+}
+
+export function useYoutubeControls(item: YoutubeItem) {
   const phase = useYoutubeStore((s) => s.phase);
   const playing = useYoutubeStore((s) => s.phase === 'loading' || s.phase === 'ad' || (s.phase === 'player' && (s.status?.playing ?? true)));
   return { playing, line: phase === 'ad' ? AD_NOTICE : item.channel_title || 'YouTube' };
@@ -258,7 +299,8 @@ function YoutubeControls({ item }: { item: YoutubeItem }) {
   const styles = useStyles();
   const { playing, line } = useYoutubeControls(item);
   return (
-    <View>
+    // 버튼이 아닌 곳(제목·빈 곳)을 누르면 상세 화면. 화면 읽기 기능이 안쪽 버튼을 따로 읽도록 accessible 은 끈다
+    <Pressable onPress={openYoutubeDetail} accessible={false}>
       <YoutubeProgress style={styles.bar} />
       <View style={styles.controls}>
         <PlayButton size={38} playing={playing} onPress={toggleYoutube} />
@@ -274,7 +316,7 @@ function YoutubeControls({ item }: { item: YoutubeItem }) {
         <IconButton name="play-skip-forward" label="다음 영상" onPress={() => stepYoutube(1)} />
         <IconButton name="close" label="유튜브 닫기" onPress={closeYoutube} />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
