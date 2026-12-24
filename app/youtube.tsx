@@ -87,10 +87,6 @@ function Detail({ item }: { item: YoutubeItem }) {
         {item.thumbnail_url && (
           <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} cachePolicy="memory-disk" />
         )}
-        <View style={styles.badge}>
-          <Ionicons name="logo-youtube" size={12} color="#FFFFFF" />
-          <Text style={styles.badgeText}>{item.kind === 'playlist' ? '재생목록' : '영상'}</Text>
-        </View>
         <View style={styles.artEq}>
           <Equalizer active={playing} size={14} />
         </View>
@@ -159,19 +155,6 @@ const styles = StyleSheet.create({
   headerButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
   art: { alignSelf: 'center', marginTop: 16, borderRadius: radius.box, overflow: 'hidden', backgroundColor: colors.surface },
-  badge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   artEq: { position: 'absolute', right: 12, bottom: 12 },
   body: { flex: 1, paddingHorizontal: 20, marginTop: 24 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

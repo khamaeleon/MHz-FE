@@ -140,11 +140,15 @@ const MINI_SPACE = 64;
  */
 export default function LiveScreen() {
   const styles = useStyles();
-  const lastId = usePrefs((s) => s.recentChannels[0]);
+  const lastId = usePrefs((s) => s.recentChannels.find((id) => !isYoutubeFavorite(id)));
   const currentId = usePlayerStore((s) => s.currentId);
   // 처음엔 지금 듣는 채널 쪽(뮤직 채널을 듣다가 앱을 열면 뮤직)
   const [group, setGroup] = useState<Group>(() => {
-    if (!currentId) return 'radio';
+    if (!currentId) {
+      // 앱을 켠 직후엔 아직 재생 전이라 마지막에 들은 것으로 정한다(유튜브 복원은 app/_layout.tsx)
+      const { lastChannelId } = usePrefs.getState();
+      return lastChannelId && isYoutubeFavorite(lastChannelId) ? 'ai' : 'radio';
+    }
     const category = podcastCategory(currentId);
     if (category) return category === 'music' ? 'music' : 'podcast';
     return isLiveChannelId(currentId) ? 'music' : 'radio';
@@ -279,8 +283,6 @@ export default function LiveScreen() {
     scrollY.current = e.nativeEvent.contentOffset.y;
     updateCollapsed();
   };
-  const listRef = useRef<FlatList<Row>>(null);
-  const scrollToTop = useCallback(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), []);
 
   // 대카테고리 + 분류 칩 (목록 위·스크롤 후 상단 고정 바가 같이 쓴다)
   const filters = useMemo(
@@ -403,7 +405,6 @@ export default function LiveScreen() {
       />
       <View style={styles.body}>
         <FlatList<Row>
-          ref={listRef}
           data={rows}
           onScroll={onScroll}
           scrollEventThrottle={32}
@@ -435,7 +436,7 @@ export default function LiveScreen() {
             style={[styles.mini, { bottom: playerBottom + Math.max(0, (FAB_SIZE - miniHeight) / 2) }]}
           >
             {youtubeItem ? (
-              <YoutubeCompact item={youtubeItem} onPress={scrollToTop} />
+              <YoutubeCompact item={youtubeItem} />
             ) : (
               <LiveHeroCompact channel={hero} live={heroLive} tick={tick} subtitle={heroLine} />
             )}

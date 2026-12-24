@@ -16,6 +16,7 @@ export type Settings = {
 
 type PrefsState = {
   favorites: string[];
+  /** 최근 들은 것. 유튜브는 즐겨찾기와 같은 'yt-<유튜브 id>' (src/data/youtubeFavorites.ts) */
   recentChannels: string[];
   lastChannelId: string | null;
   settings: Settings;

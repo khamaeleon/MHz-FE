@@ -19,8 +19,11 @@ import { startCellularGuard } from '../src/player/cellularGuard';
 import { playChannelById } from '../src/player/controller';
 import { useNowPlayingSync } from '../src/player/useNowPlayingSync';
 import { setupPlayer } from '../src/player/engine';
+import { isYoutubeFavorite } from '../src/data/youtubeFavorites';
 import { YT_BACKGROUND_TEST } from '../src/player/youtubeBackground';
+import { restoreYoutube, resumeYoutube } from '../src/player/youtubeSession';
 import { usePrefs, waitForPrefs } from '../src/store/prefs';
+import { useYoutubeStore } from '../src/store/youtube';
 import { darkColors } from '../src/theme';
 import { applyNativeTheme, useColors, useScheme } from '../src/useTheme';
 
@@ -105,6 +108,10 @@ export default function RootLayout() {
         return;
       }
 
+      // 마지막에 들은 것이 유튜브면 광고가 나오는 동안 상단 플레이어에 올려 둔다(재생은 아래 자동 재생에서)
+      const lastId = usePrefs.getState().lastChannelId;
+      const youtubeRestored = lastId && isYoutubeFavorite(lastId) ? restoreYoutube(lastId) : undefined;
+
       const hideSplashAt = (ms: number) => setTimeout(hideSplash, Math.max(0, appStartedAt + ms - Date.now()));
       const splashTimer = hideSplashAt(SPLASH_SHOW_MS);
 
@@ -115,14 +122,20 @@ export default function RootLayout() {
         hideSplashAt(SPLASH_MIN_MS);
       });
       await adDone;
+      await youtubeRestored;
 
       // 자동 재생(기본 켜짐): 광고가 끝난 뒤 마지막으로 들은 채널을 재생 (그사이 사용자가 직접 재생했으면 건너뜀).
       // 처음 설치해서 들은 채널이 없거나 그 채널이 어드민에서 꺼졌으면 목록의 첫 채널(LIVE 상단 카드에 보이는 채널)
-      const { settings, lastChannelId } = usePrefs.getState();
-      const target = lastChannelId && isChannelActive(lastChannelId) ? lastChannelId : activeChannels()[0]?.id;
-      if (settings.autoplay && target && !usePlayerStore.getState().currentId) {
-        playChannelById(target);
+      const { settings, recentChannels } = usePrefs.getState();
+      if (!settings.autoplay || usePlayerStore.getState().currentId) return;
+      if (useYoutubeStore.getState().item) {
+        void resumeYoutube(false, false); // 사용자가 이미 튼 유튜브면 아무 일도 하지 않는다
+        return;
       }
+      // 마지막 유튜브를 되살리지 못했으면 그전에 들은 라디오
+      const lastRadio = recentChannels.find((id) => !isYoutubeFavorite(id));
+      const target = lastRadio && isChannelActive(lastRadio) ? lastRadio : activeChannels()[0]?.id;
+      if (target) playChannelById(target);
     })();
   }, []);
 

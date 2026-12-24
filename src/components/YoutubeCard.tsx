@@ -1,4 +1,4 @@
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -37,10 +37,6 @@ export const YoutubeCard = memo(function YoutubeCard({ item }: { item: YoutubeIt
         >
           <MaterialIcons name={isFavorite ? 'star' : 'star-border'} size={17} color={isFavorite ? colors.primary : '#FFFFFF'} />
         </Pressable>
-        <View style={styles.badge}>
-          <Ionicons name="logo-youtube" size={12} color="#FFFFFF" />
-          <Text style={styles.badgeText}>{item.kind === 'playlist' ? '재생목록' : '영상'}</Text>
-        </View>
       </View>
       <Text style={[styles.name, isCurrent && { color: colors.primary }]} numberOfLines={1}>
         {item.title}
@@ -67,19 +63,6 @@ const useStyles = themedStyles((colors) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badge: {
-    position: 'absolute',
-    left: 6,
-    bottom: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-  },
-  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   name: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
 }));
