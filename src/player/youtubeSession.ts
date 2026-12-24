@@ -3,7 +3,10 @@ import { AppState } from 'react-native';
 import { loadAdSettingsWithin } from '../ads/adSettings';
 import { getAudioAdSession, playPrerollAudioAd, prerollAllowed, stopAudioAd } from '../ads/audioAd';
 import { youtubeAdChannelId } from '../ads/prerollSettings';
-import type { YoutubeItem } from '../api/youtube';
+import { getYoutubeItems, type YoutubeItem } from '../api/youtube';
+import { findYoutubeFavorite, youtubeFavoriteId } from '../data/youtubeFavorites';
+import { usePlayerStore } from '../store/player';
+import { usePrefs } from '../store/prefs';
 import { clearYoutube, useYoutubeStore } from '../store/youtube';
 import { cellularAllowed, suspendRadio } from './controller';
 import { YT_BACKGROUND_TEST } from './youtubeBackground';
@@ -36,7 +39,7 @@ export function skipYoutubeAd() {
   adSession = undefined;
 }
 
-async function prepare() {
+async function prepare(preroll = true) {
   const token = get().token + 1;
   set({ token, phase: 'loading', status: null });
   const stale = () => get().token !== token;
@@ -46,7 +49,7 @@ async function prepare() {
   const item = get().item;
   if (stale() || !item) return;
   const adChannelId = youtubeAdChannelId(item.kind, item.yt_id);
-  if (prerollAllowed(adChannelId) && AppState.currentState === 'active') {
+  if (preroll && prerollAllowed(adChannelId) && AppState.currentState === 'active') {
     set({ phase: 'ad' });
     const playing = playPrerollAudioAd(adChannelId);
     adSession = getAudioAdSession();
@@ -61,6 +64,7 @@ export async function openYoutube(item: YoutubeItem) {
   const now = get();
   if (now.item?.id === item.id && now.phase !== 'idle') return;
   if (!(await cellularAllowed())) return;
+  usePrefs.getState().markPlayed(youtubeFavoriteId(item));
   // 광고가 나오는 중에 다른 것을 고르면 라디오처럼 광고는 이어 듣고 마지막에 고른 것을 튼다
   if (get().item && get().phase === 'ad') {
     set({ item });
@@ -93,11 +97,18 @@ export function suspendYoutube() {
   skipYoutubeAd();
 }
 
-/** 멈춘 상태에서 다시 재생 */
-export async function resumeYoutube(fromUser = false) {
+/** 앱을 켰을 때 마지막에 들은 유튜브를 멈춘 상태로 올려 둔다. 어드민에서 뺐거나 목록을 못 받으면 아무것도 하지 않는다 */
+export async function restoreYoutube(savedId: string) {
+  const item = findYoutubeFavorite(savedId, await getYoutubeItems().catch(() => []));
+  // 목록을 받는 사이 사용자가 다른 것을 틀었으면 그대로 둔다
+  if (item && !get().item && !usePlayerStore.getState().currentId) set({ item, phase: 'idle', status: null });
+}
+
+/** 멈춘 상태에서 다시 재생. preroll=false 면 재생 전 광고 없이(앱을 켤 때 자동 재생) */
+export async function resumeYoutube(fromUser = false, preroll = true) {
   if (!get().item || get().phase !== 'idle') return;
   if (!(await cellularAllowed(fromUser))) return;
-  if (get().item && get().phase === 'idle') await prepare();
+  if (get().item && get().phase === 'idle') await prepare(preroll);
 }
 
 export function toggleYoutube() {

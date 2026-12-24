@@ -25,7 +25,7 @@ import { YoutubePlayer } from './YoutubePlayer';
  * LIVE 탭 상단 플레이어 (하단 미니 플레이어를 대신한다). 라디오·뮤직 어느 쪽이든 지금 듣는 채널을 보여 준다.
  * - LiveHero: 맨 위 기본 상태. 방송 이미지 + 아래에 붙은 재생 바(재생·이전·다음·플레이어 열기, 남은 시간)
  * - LiveHeroCompact: 스크롤하면 상단에 고정되는 작은 바
- * - YoutubeHero: 유튜브를 고르면 같은 카드의 이미지 자리에 유튜브 플레이어가 나온다(버튼·크기 동일)
+ * - YoutubeHero: 유튜브를 고르면 같은 카드에 유튜브 대표 이미지가 나온다(플레이어는 그 아래 가려져 있다)
  * - YoutubeCompact: 유튜브를 듣는 동안 스크롤하면 하단에 뜨는 작은 바
  * 보여 주는 채널은 재생 중 → 마지막에 들은 → 첫 채널 (재생 전이면 일시정지 상태로 보인다).
  */
@@ -260,33 +260,30 @@ function YoutubeVideo({ item }: { item: YoutubeItem }) {
   );
 }
 
-/** 유튜브가 재생을 시작하며 띄우는 제목·버튼이 사라지기까지(웹). 앱에서는 youtubeBackground.ts 가 아예 숨긴다 */
-const WEB_UI_MS = 4000;
 /** 이만큼 지나도 재생되지 않으면 유튜브의 안내(오류 등)를 볼 수 있게 걷는다 */
 const COVER_MAX_MS = 10_000;
 
-/** 재생이 시작될 때까지 플레이어를 가리는 대표 이미지. 웹에서는 멈춘 동안에도 가린다(유튜브 버튼이 다시 뜬다) */
+/** 플레이어를 늘 가리는 대표 이미지. 영상 화면은 보여 주지 않고 소리만 듣는다 */
 function YoutubeCover({ item }: { item: YoutubeItem }) {
-  const running = useYoutubeStore((s) => !!s.status?.playing && s.status.time >= 1);
+  const running = useYoutubeStore((s) => !!s.status?.playing && s.status.time > 0);
   const [started, setStarted] = useState(false);
-  const [clear, setClear] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
-    if (!running) return;
-    setStarted(true);
-    const timer = setTimeout(() => setClear(true), Platform.OS === 'web' ? WEB_UI_MS : 0);
-    return () => {
-      clearTimeout(timer);
-      if (Platform.OS === 'web') setClear(false);
-    };
+    if (running) setStarted(true);
   }, [running]);
   useEffect(() => {
     if (started) return;
     const timer = setTimeout(() => setGaveUp(true), COVER_MAX_MS);
     return () => clearTimeout(timer);
   }, [started]);
-  if (clear || (gaveUp && !started) || !item.thumbnail_url) return null;
-  return <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />;
+  if (gaveUp && !started) return null;
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]}>
+      {item.thumbnail_url && (
+        <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+      )}
+    </View>
+  );
 }
 
 export function useYoutubeControls(item: YoutubeItem) {
@@ -320,12 +317,12 @@ function YoutubeControls({ item }: { item: YoutubeItem }) {
   );
 }
 
-/** 스크롤했을 때 하단의 작은 재생 바(라디오의 LiveHeroCompact 와 같은 모양). 누르면 맨 위로 올라가 영상을 보여 준다 */
-export function YoutubeCompact({ item, onPress }: { item: YoutubeItem; onPress: () => void }) {
+/** 스크롤했을 때 하단의 작은 재생 바(라디오의 LiveHeroCompact 와 같은 모양). 누르면 상세 화면 */
+export function YoutubeCompact({ item }: { item: YoutubeItem }) {
   const styles = useStyles();
   const { playing, line } = useYoutubeControls(item);
   return (
-    <Pressable onPress={onPress} style={styles.compact} accessibilityLabel="맨 위로">
+    <Pressable onPress={openYoutubeDetail} style={styles.compact} accessibilityLabel="유튜브 상세 화면 열기">
       <View style={styles.compactThumb}>
         {item.thumbnail_url && (
           <Image source={item.thumbnail_url} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />

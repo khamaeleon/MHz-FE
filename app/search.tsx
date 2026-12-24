@@ -6,11 +6,14 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { isApiConfigured, searchPrograms, useApi, useChannelsLive, type ProgramHit } from '../src/api/client';
+import { useYoutubeItems, type YoutubeItem } from '../src/api/youtube';
 import { ChannelArt } from '../src/components/ChannelArt';
 import { OnAirBadge } from '../src/components/OnAirBadge';
 import { activeChannels, isChannelActive } from '../src/data/activeChannels';
 import { BROADCASTER_LABEL, frequencyLabel, getChannel, type Channel } from '../src/data/channels';
+import { findYoutubeFavorite, isYoutubeFavorite } from '../src/data/youtubeFavorites';
 import { playChannelById } from '../src/player/controller';
+import { openYoutube } from '../src/player/youtubeSession';
 import { usePrefs } from '../src/store/prefs';
 import { radius } from '../src/theme';
 import { themedStyles, useColors } from '../src/useTheme';
@@ -49,6 +52,7 @@ export default function SearchScreen() {
   const channels = useMemo(() => matchChannels(q), [q]);
   const live = useChannelsLive();
   const recent = usePrefs((s) => s.recentChannels);
+  const youtube = useYoutubeItems(recent.some(isYoutubeFavorite));
 
   const programs = useApi<ProgramHit[]>(
     isApiConfigured && debounced ? `search:${debounced}` : null,
@@ -63,10 +67,20 @@ export default function SearchScreen() {
     router.back();
   };
 
-  const recentChannels = recent
-    .filter(isChannelActive)
-    .map((id) => getChannel(id))
-    .filter((c): c is Channel => Boolean(c))
+  const playYoutube = (item: YoutubeItem) => {
+    void openYoutube(item);
+    router.back();
+  };
+
+  const recentRows = recent
+    .flatMap((id) => {
+      if (isYoutubeFavorite(id)) {
+        const item = findYoutubeFavorite(id, youtube.data ?? []);
+        return item ? [<YoutubeRow key={id} item={item} onPress={() => playYoutube(item)} />] : [];
+      }
+      const channel = isChannelActive(id) ? getChannel(id) : undefined;
+      return channel ? [<ChannelRow key={id} channel={channel} onPress={() => play(id)} />] : [];
+    })
     .slice(0, 5);
 
   return (
@@ -94,11 +108,9 @@ export default function SearchScreen() {
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
         {q === '' ? (
-          recentChannels.length > 0 ? (
+          recentRows.length > 0 ? (
             <Section title="최근 들은 채널">
-              {recentChannels.map((c) => (
-                <ChannelRow key={c.id} channel={c} onPress={() => play(c.id)} />
-              ))}
+              {recentRows}
             </Section>
           ) : (
             <Text style={styles.hint}>채널 이름(예: 쿨FM), 주파수(예: 89.1), 프로그램 이름으로 찾아보세요.</Text>
@@ -161,6 +173,25 @@ function ChannelRow({ channel, onPress }: { channel: Channel; onPress: () => voi
           {channel.name}
         </Text>
         <Text style={styles.sub}>{frequencyLabel(channel)}</Text>
+      </View>
+      <Ionicons name="play-circle" size={26} color={colors.primary} />
+    </Pressable>
+  );
+}
+
+function YoutubeRow({ item, onPress }: { item: YoutubeItem; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}>
+      <Image source={item.thumbnail_url} style={[styles.channelArt, { backgroundColor: colors.surface }]} contentFit="cover" />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.title} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text style={styles.sub} numberOfLines={1}>
+          {item.channel_title || 'YouTube'}
+        </Text>
       </View>
       <Ionicons name="play-circle" size={26} color={colors.primary} />
     </Pressable>
