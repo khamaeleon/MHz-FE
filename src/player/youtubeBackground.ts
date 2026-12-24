@@ -64,6 +64,25 @@ export const YT_BACKGROUND_SCRIPT = `(function () {
     if (out !== last) window.ReactNativeWebView.postMessage(last = out);
   }, 500);
 
+  // 유튜브가 영상 위에 띄우는 제목·버튼·자막을 숨긴다(조작은 앱 버튼으로만 한다).
+  // 10초 안에 재생되지 않으면 오류 안내일 수 있으니 다시 보여 준다
+  var root = null, openedAt = Date.now();
+  var hideUi = function () {
+    if (!root && document.documentElement) {
+      root = document.documentElement;
+      var css = document.createElement('style');
+      css.textContent = '.mhz-clean #player-controls, .mhz-clean #movie_player > :not(.html5-video-container):not(.ytp-error) { visibility: hidden !important; opacity: 0 !important; }' +
+        '.mhz-clean #player-controls * { visibility: hidden !important; }';
+      root.appendChild(css);
+    }
+    if (!root) return;
+    var v = video();
+    root.classList.toggle('mhz-clean', !!(v && v.currentTime > 0) || Date.now() - openedAt < 10000);
+  };
+  hideUi();
+  document.addEventListener('readystatechange', hideUi);
+  setInterval(hideUi, 500);
+
   // 3) 앱을 내린 직후에 멈추면 다시 재생 (iOS 제외). 그 밖의 멈춤은 그대로 둔다 —
   //    다른 앱이 음악을 틀거나 전화가 와서 멈춘 것을 되살리면 소리가 겹친다
   if (ios) return;

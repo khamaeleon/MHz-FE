@@ -15,8 +15,8 @@ export function YoutubePlayer({ url, onStatus }: { url: string; onStatus?: (stat
       if (status) onStatus(status);
     };
     window.addEventListener('message', onMessage);
-    const unregister = registerYoutubePlayer((command) =>
-      frame.current?.contentWindow?.postMessage(youtubeCommandMessage(command), new URL(url).origin),
+    const unregister = registerYoutubePlayer((command, time) =>
+      frame.current?.contentWindow?.postMessage(youtubeCommandMessage(command, time), new URL(url).origin),
     );
     return () => {
       window.removeEventListener('message', onMessage);
@@ -29,6 +29,7 @@ export function YoutubePlayer({ url, onStatus }: { url: string; onStatus?: (stat
       ref={frame}
       src={url}
       title="YouTube 플레이어"
+      tabIndex={-1} // 위에 덮은 막(LiveHero)과 함께 키보드로도 조작하지 못하게
       style={{ display: 'block', width: '100%', height: '100%', border: 0, backgroundColor: '#000' }}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       allowFullScreen

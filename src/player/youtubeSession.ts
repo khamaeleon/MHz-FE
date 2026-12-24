@@ -20,10 +20,11 @@ const set = useYoutubeStore.setState;
 
 /** 우리가 튼 재생 전 광고 */
 let adSession: number | undefined;
-let send: ((command: YoutubeCommand) => void) | null = null;
+type Send = (command: YoutubeCommand, time?: number) => void;
+let send: Send | null = null;
 
 /** 화면에 떠 있는 플레이어가 명령 받는 함수를 등록한다 */
-export function registerYoutubePlayer(fn: (command: YoutubeCommand) => void): () => void {
+export function registerYoutubePlayer(fn: Send): () => void {
   send = fn;
   return () => {
     if (send === fn) send = null;
@@ -106,6 +107,14 @@ export function toggleYoutube() {
   else if (status) send?.(status.playing ? 'pause' : 'play');
   // 상태를 못 받으면(예전 서버 페이지) 플레이어를 내려서 멈춘다
   else suspendYoutube();
+}
+
+/** 재생 위치를 옮긴다(초). 화면은 플레이어의 답을 기다리지 않고 바로 옮긴다 */
+export function seekYoutube(time: number) {
+  const { status } = get();
+  if (!send || !status) return;
+  send('seek', time);
+  set({ status: { ...status, time } });
 }
 
 export function stepYoutube(delta: number) {
